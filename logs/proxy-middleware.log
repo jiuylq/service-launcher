@@ -1,0 +1,32 @@
+[2026-12-11 18:06:09][system] 🔍 启动前检查：探测端口 5666 ...
+[2026-12-11 18:06:09][system] ✔ 端口 5666 空闲，开始启动...
+[2026-12-11 18:06:09][system] ▶ 已执行: node index.js  (PID: 11308)
+[2026-12-11 18:06:09][system] ▶ ────── 新一轮服务启动 ──────
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://192.168.50.248:8088/http://background.debug.packertec.com
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/v3/api" ~> "/api"
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> https://cashier-v4.debug.packertec.com
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://192.168.50.232:8002
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/v4/api" ~> "/api"
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/v4_fs/api" ~> "/api"
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/quechao/api" ~> "/api"
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/sanya/api" ~> "/api"
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> https://h5-v4.debug.packertec.com
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://8.148.157.158:8101
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://127.0.0.1:6060/_proxy/https://test.deheguoji.com
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/test/api" ~> "/api"
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://192.168.50.19:5010
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> https://gdghospital.debug.packertec.com
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/buffet" ~> ""
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://192.168.50.56:8000
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://wechat-app.debug.packertec.com
+[2026-12-11 18:06:10][out] [HPM] Proxy created: /  -> http://192.168.5.62:8888
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/sanya" ~> ""
+[2026-12-11 18:06:10][out] [HPM] Proxy rewrite rule created: "^/junjie/api" ~> "/api"
+[2026-12-11 18:06:10][out]  http
+[2026-12-11 18:06:10][out]  local：http://localhost:5666
+[2026-12-11 18:06:10][out]  local：http://undefined:5666
+[2026-12-11 18:06:10][out] ===========================================================
+[2026-12-11 18:06:12][system] ✅ 端口 5666 已监听，服务启动成功 (PID: 11308)
+[2026-12-11 18:06:39][system] ⏹ 正在终止进程树 (PID: 11308)...
+[2026-12-11 18:06:40][system] ■ 服务已停止 (PID: 11308)
+[2026-12-11 18:06:42][system] ■ 端口 5666 已释放，服务已停止

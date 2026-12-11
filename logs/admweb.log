@@ -1,0 +1,159 @@
+[2026-12-11 17:06:57][system] 🔍 启动前检查：探测端口 5173 ...
+[2026-12-11 17:06:57][system] ✔ 端口 5173 空闲，开始启动...
+[2026-12-11 17:06:58][system] ▶ 已执行: pnpm run dev:dehe  (PID: 26936)
+[2026-12-11 17:06:58][out] > dehe-admin-monorepo@1.0.0 dev:dehe D:\Work\Project\admweb
+[2026-12-11 17:06:58][out] > pnpm -F @dehe/dehe-admin run dev
+[2026-12-11 17:06:59][out] > pnpm vite --mode development
+[2026-12-11 17:06:59][out] > @dehe/dehe-admin@1.0.0 dev D:\Work\Project\admweb\apps\dehe-admin
+[2026-12-11 17:07:03][out]   VITE v7.1.2  ready in 3940 ms
+[2026-12-11 17:07:03][out]   ➜  Local:   http://localhost:5678/
+[2026-12-11 17:07:03][out]   ➜  Network: http://198.18.0.1:5678/
+[2026-12-11 17:07:03][out]   ➜  Network: http://192.168.56.1:5678/
+[2026-12-11 17:07:03][out]   ➜  Network: http://169.254.199.226:5678/
+[2026-12-11 17:07:03][out]   ➜  Network: http://169.254.131.208:5678/
+[2026-12-11 17:07:03][out]   ➜  Network: http://192.168.5.21:5678/
+[2026-12-11 17:07:03][out]   ➜  Network: http://172.29.160.1:5678/
+[2026-12-11 17:07:03][out]   ➜  Vue DevTools: Open http://localhost:5678/__devtools__/ as a separate window
+[2026-12-11 17:07:03][out]   ➜  Vue DevTools: Press Alt(⌥)+Shift(⇧)+D in App to toggle the Vue DevTools
+[2026-12-11 17:07:03][out]   ➜  Dehe Admin Docs: https://doc.example.com
+[2026-12-11 17:07:03][out]   ➜  Inspect: http://localhost:5678/__inspect/
+[2026-12-11 17:07:04][err]  WARN  Browserslist: browsers data (caniuse-lite) is 18 months old. Please run:
+[2026-12-11 17:07:04][err]   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[2026-12-11 17:07:04][err]   npx update-browserslist-db@latest
+[2026-12-11 17:08:58][system] ⚠️ 端口 5173 长时间未就绪，进程仍在运行，请检查日志
+[2026-12-11 17:27:58][system] 🔍 启动前检查：探测端口 5173 ...
+[2026-12-11 17:27:58][system] ✔ 端口 5173 空闲，开始启动...
+[2026-12-11 17:27:58][system] ▶ ────── 新一轮服务启动 ──────
+[2026-12-11 17:27:58][system] ▶ 已执行: pnpm run dev:dehe  (PID: 12236)
+[2026-12-11 17:27:59][out] > dehe-admin-monorepo@1.0.0 dev:dehe D:\Work\Project\admweb
+[2026-12-11 17:27:59][out] > pnpm -F @dehe/dehe-admin run dev
+[2026-12-11 17:27:59][out] > @dehe/dehe-admin@1.0.0 dev D:\Work\Project\admweb\apps\dehe-admin
+[2026-12-11 17:27:59][out] > pnpm vite --mode development
+[2026-12-11 17:28:05][out]   VITE v7.1.2  ready in 4857 ms
+[2026-12-11 17:28:05][out]   ➜  Local:   http://localhost:5678/
+[2026-12-11 17:28:05][out]   ➜  Network: http://169.254.199.226:5678/
+[2026-12-11 17:28:05][out]   ➜  Network: http://192.168.56.1:5678/
+[2026-12-11 17:28:05][out]   ➜  Network: http://169.254.131.208:5678/
+[2026-12-11 17:28:05][out]   ➜  Network: http://192.168.5.21:5678/
+[2026-12-11 17:28:05][out]   ➜  Network: http://172.29.160.1:5678/
+[2026-12-11 17:28:05][out]   ➜  Vue DevTools: Open http://localhost:5678/__devtools__/ as a separate window
+[2026-12-11 17:28:05][out]   ➜  Vue DevTools: Press Alt(⌥)+Shift(⇧)+D in App to toggle the Vue DevTools
+[2026-12-11 17:28:05][out]   ➜  Dehe Admin Docs: https://doc.example.com
+[2026-12-11 17:28:05][out]   ➜  Inspect: http://localhost:5678/__inspect/
+[2026-12-11 17:28:06][err]  WARN  Browserslist: browsers data (caniuse-lite) is 18 months old. Please run:
+[2026-12-11 17:28:06][err]   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[2026-12-11 17:28:06][err]   npx update-browserslist-db@latest
+[2026-12-11 17:29:58][system] ⚠️ 端口 5173 长时间未就绪，进程仍在运行，请检查日志
+[2026-12-11 17:30:22][out] 17:30:22 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/effects/layouts/src/authentication/authentication.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:45][out] 17:31:45 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:45][out] 17:31:45 [vite] (client) hmr update /src/views/qingtipai-management/air-order-fee/detail.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:45][out] 17:31:45 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/effects/layouts/src/authentication/authentication.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:45][out] 17:31:45 [vite] (client) hmr update /src/components/debug/index.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:56][out] 17:31:56 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:56][out] 17:31:56 [vite] (client) hmr update /src/components/debug/index.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:57][out] 17:31:57 [vite] (client) hmr update /src/views/qingtipai-management/air-order-fee/detail.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:31:57][out] 17:31:57 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/effects/layouts/src/authentication/authentication.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:06][out] 17:32:06 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:06][out] 17:32:06 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:06][out] 17:32:06 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:06][out] 17:32:06 [vite] (client) page reload src/api/qingtipai-management/order-fee.ts
+[2026-12-11 17:32:07][out] 17:32:07 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:07][out] 17:32:07 [vite] (client) page reload src/api/qingtipai-management/order-fee.ts
+[2026-12-11 17:32:07][out] 17:32:07 [vite] (client) hmr update /src/views/qingtipai-management/air-order-fee/detail.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:07][out] 17:32:07 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/effects/layouts/src/authentication/authentication.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:16][out] 17:32:16 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:16][out] 17:32:16 [vite] (client) hmr update /src/views/qingtipai-management/air-order-fee/detail.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:16][out] 17:32:16 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/effects/layouts/src/authentication/authentication.vue, /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:58][out] 17:32:58 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:32:58][out] 17:32:58 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:32][out] 17:33:32 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:34][out] 17:33:34 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:39][out] 17:33:39 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:41][out] 17:33:41 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:43][out] 17:33:43 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:44][out] 17:33:44 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:46][out] 17:33:46 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:48][out] 17:33:48 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:50][out] 17:33:50 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:53][out] 17:33:53 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:55][out] 17:33:55 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:57][out] 17:33:57 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:58][out] 17:33:58 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:33:59][out] 17:33:59 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:00][out] 17:34:00 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:01][out] 17:34:01 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:01][out] 17:34:01 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:01][out] 17:34:01 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:03][out] 17:34:03 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:04][out] 17:34:04 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:04][out] 17:34:04 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:06][out] 17:34:06 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:17][out] 17:34:17 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:18][out] 17:34:18 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:20][out] 17:34:20 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:20][out] 17:34:20 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:34:21][out] 17:34:21 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:41][out] 17:35:41 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:41][out] 17:35:41 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:52][out] 17:35:52 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:54][out] 17:35:54 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:55][out] 17:35:55 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:55][out] 17:35:55 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:56][out] 17:35:56 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:58][out] 17:35:58 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:35:59][out] 17:35:59 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:01][out] 17:36:01 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:07][out] 17:36:07 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:08][out] 17:36:08 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:09][out] 17:36:09 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:12][out] 17:36:12 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:12][out] 17:36:12 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:15][out] 17:36:15 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:16][out] 17:36:16 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:16][out] 17:36:16 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:21][out] 17:36:21 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:23][out] 17:36:23 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:24][out] 17:36:24 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:25][out] 17:36:25 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:26][out] 17:36:26 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:26][out] 17:36:26 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:28][out] 17:36:28 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:29][out] 17:36:29 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:30][out] 17:36:30 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:31][out] 17:36:31 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:33][out] 17:36:33 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:37][out] 17:36:37 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:38][out] 17:36:38 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:40][out] 17:36:40 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:42][out] 17:36:42 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:44][out] 17:36:44 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:46][out] 17:36:46 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:47][out] 17:36:47 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:48][out] 17:36:48 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:36:49][out] 17:36:49 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:38:19][out] 17:38:19 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:38:22][out] 17:38:22 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:38:22][out] 17:38:22 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:38:22][out] 17:38:22 [vite] (client) hmr update /@fs/D:/Work/Project/admweb/packages/@core/base/design/src/css/global.css
+[2026-12-11 17:38:22][out] 17:38:22 [vite] (client) page reload src/api/qingtipai-management/order-fee.ts
+[2026-12-11 17:42:46][system] ⚙️ 配置已保存
+[2026-12-11 17:42:50][system] ⚙️ 配置已保存
+[2026-12-11 17:42:57][system] ⚙️ 配置已保存
+[2026-12-11 17:42:57][system] ⚙️ 配置已保存
+[2026-12-11 17:43:00][system] ⚙️ 配置已保存
+[2026-12-11 17:43:00][system] ⚙️ 配置已保存
+[2026-12-11 17:43:08][system] ⚙️ 配置已保存
+[2026-12-11 17:45:05][system] ⚙️ 配置已保存
+[2026-12-11 17:54:46][system] ⚙️ 配置更新「AdmWeb (dehe)」，变更 2 项:
+[2026-12-11 17:54:46][system]    • 停止命令: (空) → echo stopped
+[2026-12-11 17:54:46][system]    • 端口: 5678 → 5174
+[2026-12-11 17:54:47][system]    • 端口: 5174 → 5173
+[2026-12-11 17:54:47][system]    • 停止命令: echo stopped → (空)
+[2026-12-11 17:54:47][system] ⚙️ 配置更新「AdmWeb (dehe)」，变更 2 项:
+[2026-12-11 17:54:53][system] ⚙️ 配置更新「AdmWeb (dehe)」，变更 1 项:
+[2026-12-11 17:54:53][system]    • 端口: 5173 → 5678
+[2026-12-11 17:59:57][system] 🔍 启动前检查：探测端口 5678 ...
+[2026-12-11 17:59:57][system] ⛔ 端口 5678 已被占用，检测到服务已在运行，跳过启动（如需重启请先停止）
+[2026-12-11 18:07:04][system] ⏹ 服务非本工具直接持有进程，按端口查找并强制结束进程...
+[2026-12-11 18:07:05][system] ⚠️ 按端口 5678 定位到进程 PID: 12552，强制结束...
+[2026-12-11 18:07:08][system] ■ 端口 5678 已释放，服务已停止

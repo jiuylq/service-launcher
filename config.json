@@ -1,0 +1,50 @@
+{
+  "services": [
+    {
+      "id": "openresty",
+      "name": "OpenResty (nginx)",
+      "cwd": "D:\\Project\\Proxy_server\\openresty",
+      "command": "nginx.exe",
+      "port": 6060,
+      "stopCommand": "nginx.exe -s stop",
+      "checked": false
+    },
+    {
+      "id": "whistle",
+      "name": "Whistle 代理",
+      "cwd": "D:\\Tools\\Bash",
+      "command": "npx -y whistle start",
+      "port": 8899,
+      "stopCommand": "npx -y whistle stop",
+      "checked": false
+    },
+    {
+      "id": "proxy-middleware",
+      "name": "Proxy Middleware",
+      "cwd": "D:\\Project\\Proxy_server\\Proxy_middleware",
+      "command": "node index.js",
+      "port": 5666,
+      "stopCommand": null,
+      "checked": false
+    },
+    {
+      "id": "cors-anywhere",
+      "name": "CORS Anywhere",
+      "cwd": "D:\\Project\\Proxy_server\\cors-anywhere",
+      "command": "node server.js",
+      "port": 8088,
+      "stopCommand": null,
+      "checked": false
+    },
+    {
+      "id": "admweb",
+      "name": "AdmWeb (dehe)",
+      "cwd": "D:\\Work\\Project\\admweb",
+      "command": "pnpm run dev:dehe",
+      "port": 5678,
+      "stopCommand": null,
+      "checked": false
+    }
+  ],
+  "rev": 14
+}

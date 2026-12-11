@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚡ Service Launcher · 服务启动管理</title>
+<style>
+/* ============ 全局变量与基础样式 ============ */
+:root {
+  --bg-deep: #0a0e1a;
+  --bg-card: rgba(255, 255, 255, 0.045);
+  --bg-card-hover: rgba(255, 255, 255, 0.075);
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #e8ecf5;
+  --text-dim: #8a93a8;
+  --text-faint: #5b6478;
+  --accent: #6c8cff;
+  --accent-2: #22d3ee;
+  --green: #34d399;
+  --yellow: #fbbf24;
+  --orange: #fb923c;
+  --red: #f87171;
+  --blue: #60a5fa;
+  --radius: 14px;
+  --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+
+/* ============ 白天主题（body.light 覆盖变量 + 少量硬编码表面） ============ */
+body.light {
+  --bg-deep: #eef2f9;
+  --bg-card: rgba(13, 22, 40, 0.05);
+  --bg-card-hover: rgba(13, 22, 40, 0.09);
+  --border: rgba(13, 22, 40, 0.14);
+  --text: #1c2436;
+  --text-dim: #55607a;
+  --text-faint: #8b96ad;
+  --accent: #4f6ef7;
+  --accent-2: #0891b2;
+  --green: #059669;
+  --yellow: #d97706;
+  --orange: #ea580c;
+  --red: #dc2626;
+  --blue: #2563eb;
+}
+body.light .bg-orbs::before, body.light .bg-orbs::after { opacity: 0.1; }
+body.light .terminal { background: rgba(255, 255, 255, 0.88); }
+body.light .term-head { background: rgba(13, 22, 40, 0.035); }
+body.light .term-resize::before { background: rgba(13, 22, 40, 0.16); }
+body.light .term-resize:hover::before, body.light .term-resize.dragging::before { background: var(--accent-2); }
+body.light .term-tab:hover { background: rgba(13, 22, 40, 0.06); }
+body.light .term-tab.active { background: rgba(8, 145, 178, 0.09); }
+body.light .drawer { background: rgba(255, 255, 255, 0.97); }
+body.light .modal { background: #ffffff; }
+body.light .drawer-mask, body.light .modal-mask { background: rgba(30, 41, 59, 0.35); }
+body.light .btn:hover { border-color: rgba(13, 22, 40, 0.24); }
+body.light .card:hover { box-shadow: 0 10px 30px rgba(13, 22, 40, 0.12); }
+body.light .logo-badge { box-shadow: 0 4px 18px rgba(79, 70, 229, 0.3); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: var(--bg-deep);
+  color: var(--text);
+  overflow: hidden;
+  min-width: 960px;
+}
+
+/* ============ 背景光斑动画 ============ */
+.bg-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.bg-orbs::before, .bg-orbs::after {
+  content: ""; position: absolute; width: 560px; height: 560px; border-radius: 50%;
+  filter: blur(130px); opacity: 0.22;
+}
+.bg-orbs::before { background: #3b5bdb; top: -200px; left: -140px; animation: drift1 26s ease-in-out infinite alternate; }
+.bg-orbs::after { background: #0e7490; bottom: -240px; right: -160px; animation: drift2 32s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(120px, 90px) scale(1.15); } }
+@keyframes drift2 { to { transform: translate(-110px, -80px) scale(1.1); } }
+
+/* ============ 整体布局 ============ */
+.app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; padding: 22px 28px 16px; gap: 16px; }
+
+/* ============ 顶部标题栏 ============ */
+.header { display: flex; align-items: center; gap: 16px; animation: fadeUp 0.5s ease both; }
+.logo-wrap { display: flex; align-items: center; gap: 12px; }
+.logo-badge {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px;
+  background: linear-gradient(135deg, #4f46e5, #0891b2); box-shadow: 0 4px 22px rgba(79, 70, 229, 0.45);
+  animation: logoPulse 3s ease-in-out infinite;
+}
+@keyframes logoPulse { 0%, 100% { box-shadow: 0 4px 22px rgba(79, 70, 229, 0.45); } 50% { box-shadow: 0 4px 34px rgba(34, 211, 238, 0.5); } }
+.title h1 { font-size: 21px; font-weight: 700; letter-spacing: 0.5px; }
+.title h1 span { background: linear-gradient(90deg, #8ea2ff, #22d3ee); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.title .sub { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+.header-actions { margin-left: auto; display: flex; gap: 10px; }
+
+/* ============ 通用按钮 ============ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 9px 18px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text); font-size: 13.5px; font-weight: 500;
+  cursor: pointer; transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1); user-select: none;
+  font-family: inherit; white-space: nowrap;
+}
+.btn:hover { background: var(--bg-card-hover); transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.18); }
+.btn:active { transform: translateY(0) scale(0.97); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-primary {
+  background: linear-gradient(135deg, #4f46e5, #0891b2); border: none; color: #fff;
+  box-shadow: 0 4px 18px rgba(79, 70, 229, 0.35);
+}
+.btn-primary:hover { box-shadow: 0 6px 26px rgba(79, 70, 229, 0.5); }
+.btn-danger { color: var(--red); }
+.btn-danger:hover { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.35); }
+.btn-sm { padding: 6px 12px; font-size: 12.5px; border-radius: 8px; }
+
+/* ============ 控制条 + 进度条 ============ */
+.control-bar {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+  backdrop-filter: blur(12px); animation: fadeUp 0.5s 0.08s ease both;
+}
+.control-bar .hint { font-size: 12.5px; color: var(--text-dim); margin-left: 4px; }
+.progress-zone { margin-left: auto; flex: 1; max-width: 480px; display: none; }
+.progress-zone.visible { display: block; }
+.progress-label { font-size: 12px; color: var(--text-dim); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.progress-track { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.progress-fill {
+  height: 100%; width: 0%; border-radius: 99px; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  background: linear-gradient(90deg, #4f46e5, #22d3ee, #34d399); background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* ============ 服务卡片网格 ============ */
+.cards { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-content: start; padding-right: 4px; animation: fadeUp 0.5s 0.16s ease both; }
+.cards::-webkit-scrollbar { width: 8px; }
+.cards::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+
+.card {
+  position: relative; padding: 16px 16px 14px; border-radius: var(--radius);
+  background: var(--bg-card); border: 1px solid var(--border); cursor: pointer;
+  backdrop-filter: blur(12px); transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: cardIn 0.45s ease both;
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+.card:hover { background: var(--bg-card-hover); transform: translateY(-3px); border-color: rgba(108, 140, 255, 0.35); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.4); }
+.card.checked { border-color: rgba(108, 140, 255, 0.5); box-shadow: 0 0 0 1px rgba(108, 140, 255, 0.28), 0 8px 28px rgba(0, 0, 0, 0.35); }
+.card.running-state { border-color: rgba(52, 211, 153, 0.45); }
+.card.failed-state { border-color: rgba(248, 113, 113, 0.5); }
+
+.card-top { display: flex; align-items: flex-start; gap: 11px; }
+.card-name { font-size: 15.5px; font-weight: 650; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-body { margin: 10px 0 12px; display: flex; flex-direction: column; gap: 5px; }
+.meta-row { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text-dim); }
+.meta-row .k { color: var(--text-faint); flex-shrink: 0; }
+.meta-row .v { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+.card-foot { display: flex; align-items: center; gap: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.08); padding-top: 12px; }
+
+/* 勾选框 */
+.checkbox {
+  width: 19px; height: 19px; border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0; position: relative; transition: all 0.2s ease; margin-top: 1px;
+}
+.card.checked .checkbox { background: linear-gradient(135deg, #4f46e5, #0891b2); border-color: transparent; }
+.card.checked .checkbox::after {
+  content: ""; position: absolute; left: 6px; top: 2.5px; width: 4.5px; height: 9px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(42deg);
+}
+
+/* 状态灯 */
+.status-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: #4b5563; transition: background 0.3s; }
+.status-dot.st-running, .status-dot.st-already { background: var(--green); box-shadow: 0 0 10px var(--green); animation: breathe 1.8s ease-in-out infinite; }
+.status-dot.st-starting, .status-dot.st-checking, .status-dot.st-stopping { background: var(--orange); box-shadow: 0 0 10px var(--orange); animation: blink 0.9s ease-in-out infinite; }
+.status-dot.st-failed { background: var(--red); box-shadow: 0 0 10px var(--red); animation: blink 0.5s ease-in-out infinite; }
+.status-dot.st-stopped { background: #7c8496; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+@keyframes blink { 50% { opacity: 0.25; } }
+
+.status-text { font-size: 12px; font-weight: 600; }
+.status-text.st-running, .status-text.st-already { color: var(--green); }
+.status-text.st-starting { color: var(--orange); }
+.status-text.st-checking { color: var(--yellow); }
+.status-text.st-stopping { color: var(--orange); }
+.status-text.st-failed { color: var(--red); }
+.status-text.st-stopped { color: #9aa3b5; }
+.status-text.st-idle { color: var(--text-faint); }
+
+/* 端口徽标 */
+.port-badge {
+  font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 99px;
+  background: rgba(96, 165, 250, 0.12); color: var(--blue); border: 1px solid rgba(96, 165, 250, 0.25);
+  flex-shrink: 0; white-space: nowrap;
+}
+.port-badge.live { background: rgba(52, 211, 153, 0.14); color: var(--green); border-color: rgba(52, 211, 153, 0.3); }
+
+/* ============ 日志终端面板 ============ */
+.terminal {
+  height: 300px; flex-shrink: 0; display: flex; flex-direction: column;
+  background: rgba(5, 8, 16, 0.85); border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; animation: fadeUp 0.5s 0.24s ease both;
+}
+/* 顶部拖拽条：按住上下拖动调节面板高度 */
+.term-resize { height: 8px; flex-shrink: 0; cursor: ns-resize; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.term-resize::before { content: ''; width: 46px; height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.13); transition: background 0.2s, width 0.2s; }
+.term-resize:hover::before, .term-resize.dragging::before { background: var(--accent-2); width: 80px; }
+body.term-resizing { cursor: ns-resize; user-select: none; }
+body.term-resizing iframe, body.term-resizing .card { pointer-events: none; }
+.term-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.03); }
+.term-title { font-size: 12.5px; font-weight: 600; color: var(--text-dim); letter-spacing: 1px; display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
+.term-title .dots { display: flex; gap: 5px; }
+.term-title .dots i { width: 10px; height: 10px; border-radius: 50%; }
+.term-title .dots i:nth-child(1) { background: #ff5f57; } .term-title .dots i:nth-child(2) { background: #febc2e; } .term-title .dots i:nth-child(3) { background: #28c840; }
+/* tab 栏：「全部」固定不滚动，服务 tab 占满剩余空间，超出横向滚动（支持滚轮） */
+.term-tabs-static { display: flex; flex-shrink: 0; }
+.term-tabs { display: flex; gap: 4px; margin-left: 8px; overflow-x: auto; overflow-y: hidden; flex: 1 1 auto; min-width: 120px; scrollbar-width: none; }
+.term-tabs::-webkit-scrollbar { height: 0; }
+.term-tab {
+  font-size: 12px; padding: 5px 13px; border-radius: 8px; color: var(--text-dim); cursor: pointer;
+  border: 1px solid transparent; white-space: nowrap; transition: all 0.2s; user-select: none; flex-shrink: 0;
+}
+.term-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.term-tab.active { color: var(--accent-2); background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.3); }
+.term-head .spacer { flex: 0 1 0%; }
+/* 小屏适配：头部换两行（标题+按钮 / tab 独占一行），隐藏日志目录提示 */
+@media (max-width: 960px) {
+  .term-head { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; }
+  .term-tabs { order: 10; flex-basis: 100%; margin-left: 0; }
+  #log-dir { display: none; }
+}
+.term-body { flex: 1; overflow-y: auto; padding: 10px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.75; }
+.term-body::-webkit-scrollbar { width: 8px; }
+.term-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 99px; }
+.log-line { white-space: pre-wrap; word-break: break-all; animation: logIn 0.25s ease both; }
+@keyframes logIn { from { opacity: 0; } }
+.log-line .lv { display: inline-block; min-width: 42px; margin-right: 8px; opacity: 0.55; }
+.log-line.out { color: #c4d0e4; }
+.log-line.err { color: #fda4af; }
+.log-line.system { color: #7dd3fc; }
+.term-empty { height: 100%; display: grid; place-items: center; color: var(--text-faint); font-size: 12.5px; }
+
+/* ============ 配置抽屉 ============ */
+.drawer-mask { position: fixed; inset: 0; background: rgba(2, 5, 12, 0.6); backdrop-filter: blur(4px); z-index: 40; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.drawer-mask.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: -460px; width: 450px; height: 100%; z-index: 50;
+  background: rgba(13, 17, 30, 0.97); border-left: 1px solid var(--border);
+  display: flex; flex-direction: column; transition: right 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.drawer.open { right: 0; }
+.drawer-head { display: flex; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+.drawer-head h2 { font-size: 16px; font-weight: 650; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 18px 22px; }
+.drawer-body::-webkit-scrollbar { width: 8px; }
+.drawer-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+.drawer-foot { padding: 16px 22px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+.drawer-foot .btn { flex: 1; }
+
+.cfg-item { padding: 14px 15px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; background: var(--bg-card); animation: cardIn 0.3s ease both; }
+.cfg-item.editing { border-color: rgba(108, 140, 255, 0.55); box-shadow: 0 0 0 1px rgba(108, 140, 255, 0.25); }
+
+/* 卡片编辑按钮 */
+.edit-btn {
+  background: none; border: none; cursor: pointer; font-size: 14px; padding: 3px 7px; border-radius: 7px;
+  color: var(--text-faint); opacity: 0.55; transition: all 0.2s; flex-shrink: 0;
+}
+.edit-btn:hover { background: rgba(108, 140, 255, 0.16); color: #a5b4fc; opacity: 1; transform: scale(1.12); }
+
+/* 状态刷新按钮旋转动画 */
+.spin { animation: spinR 0.8s linear infinite; }
+@keyframes spinR { to { transform: rotate(360deg); } }
+
+/* ============ 编辑服务弹窗 ============ */
+.modal-mask { position: fixed; inset: 0; background: rgba(2, 5, 12, 0.65); backdrop-filter: blur(5px); z-index: 60; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.modal-mask.open { opacity: 1; pointer-events: auto; }
+.modal {
+  width: 470px; max-height: 84vh; overflow-y: auto; background: rgba(13, 17, 30, 0.98);
+  border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  transform: translateY(18px) scale(0.96); transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.modal::-webkit-scrollbar { width: 8px; }
+.modal::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+.modal-mask.open .modal { transform: none; }
+.modal-head { display: flex; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+.modal-head h2 { font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-body { padding: 18px 22px; }
+.modal-foot { padding: 16px 22px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+.modal-foot .btn { flex: 1; }
+.cfg-item .cfg-row1 { display: flex; align-items: center; gap: 8px; }
+.cfg-item .cfg-name { font-weight: 600; font-size: 14px; flex: 1; }
+.cfg-item .cfg-cmd { font-family: var(--mono); font-size: 11.5px; color: var(--text-dim); margin-top: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-item .cfg-dir { font-family: var(--mono); font-size: 11px; color: var(--text-faint); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 14px; padding: 4px 7px; border-radius: 7px; transition: all 0.18s; }
+.icon-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.icon-btn.danger:hover { color: var(--red); }
+
+.form-title { font-size: 13.5px; font-weight: 650; margin: 20px 0 12px; display: flex; align-items: center; gap: 8px; }
+.form-title::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.form-group { margin-bottom: 13px; }
+.form-group label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; font-weight: 500; }
+.form-group input {
+  width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 13px;
+  font-family: var(--mono); outline: none; transition: all 0.2s;
+}
+.form-group input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.15); }
+.form-group input::placeholder { color: var(--text-faint); }
+
+/* ============ Toast 通知 ============ */
+.toasts { position: fixed; top: 20px; right: 24px; z-index: 99; display: flex; flex-direction: column; gap: 10px; }
+.toast {
+  padding: 11px 18px; border-radius: 11px; font-size: 13px; font-weight: 500;
+  background: rgba(17, 22, 36, 0.95); border: 1px solid var(--border);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); animation: toastIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  display: flex; align-items: center; gap: 9px; max-width: 380px;
+}
+.toast.ok { border-color: rgba(52, 211, 153, 0.4); color: #a7f3d0; }
+.toast.warn { border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
+.toast.err { border-color: rgba(248, 113, 113, 0.4); color: #fecaca; }
+.toast.out-anim { animation: toastOut 0.3s ease both; }
+@keyframes toastIn { from { opacity: 0; transform: translateX(60px); } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(60px); } }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } }
+
+/* 空状态 */
+.empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 0; color: var(--text-faint); }
+.empty-state .big { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+</style>
+</head>
+<body>
+<div class="bg-orbs"></div>
+
+<div class="app">
+  <!-- 顶部标题栏 -->
+  <div class="header">
+    <div class="logo-wrap">
+      <div class="logo-badge">⚡</div>
+      <div class="title">
+        <h1>Service <span>Launcher</span></h1>
+        <div class="sub">Windows 服务启动管理 · 勾选即启 · 实时日志</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-sm" id="btn-theme" title="切换白天/黑夜模式" style="padding: 5px 10px;">☀️</button>
+      <button class="btn btn-sm" id="btn-refresh" title="重新探测所有端口状态">🔄 刷新状态</button>
+      <button class="btn btn-sm" id="btn-config">➕ 新增服务</button>
+    </div>
+  </div>
+
+  <!-- 控制条 + 进度条 -->
+  <div class="control-bar">
+    <button class="btn btn-primary" id="btn-start-all">▶ 启动选中服务</button>
+    <button class="btn btn-danger" id="btn-stop-all">⏹ 停止全部</button>
+    <span class="hint" id="check-info">已选 0 项</span>
+    <div class="progress-zone" id="progress-zone">
+      <div class="progress-label"><span id="progress-text">准备启动...</span><span id="progress-pct">0%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- 服务卡片网格 -->
+  <div class="cards" id="cards"></div>
+
+  <!-- 日志终端 -->
+  <div class="terminal">
+    <div class="term-resize" id="term-resize" title="拖拽调节日志面板高度"></div>
+    <div class="term-head">
+      <div class="term-title"><span class="dots"><i></i><i></i><i></i></span> 实时日志</div>
+      <div class="term-tabs-static" id="term-tabs-static"></div>
+      <div class="term-tabs" id="term-tabs"></div>
+      <span id="log-dir" style="font-size:11px;color:var(--text-faint);margin-right:6px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title=""></span>
+      <button class="btn btn-sm" id="btn-copy-log" title="复制当前日志">📋 复制</button>
+      <button class="btn btn-sm" id="btn-clear-log">🗑 清空</button>
+    </div>
+    <div class="term-body" id="term-body"><div class="term-empty">等待服务启动后输出日志...</div></div>
+  </div>
+</div>
+
+<!-- 新增服务抽屉 -->
+<div class="drawer-mask" id="drawer-mask"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2>➕ 新增服务配置</h2>
+    <div style="margin-left:auto"><button class="icon-btn" id="btn-drawer-close" title="关闭">✕</button></div>
+  </div>
+  <div class="drawer-body">
+    <div class="form-group"><label>服务名称 *</label><input id="f-name" placeholder="如: json-server"></div>
+    <div class="form-group"><label>工作目录 *</label><input id="f-cwd" placeholder="D:\Project\xxx"></div>
+    <div class="form-group"><label>启动命令 *</label><input id="f-command" placeholder="如: node index.js / pnpm run dev"></div>
+    <div class="form-group"><label>监听端口（选填，用于启动前检查与就绪判断）</label><input id="f-port" placeholder="如: 5666" type="number"></div>
+    <div class="form-group"><label>停止命令（选填，如 npx -y whistle stop / nginx.exe -s stop）</label><input id="f-stopcmd" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
+    <button class="btn btn-primary" id="btn-add-service" style="width:100%">＋ 添加并保存</button>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn" id="btn-drawer-cancel">关闭</button>
+  </div>
+</div>
+
+<!-- 编辑服务弹窗 -->
+<div class="modal-mask" id="modal-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modal-title">✏️ 编辑服务</h2>
+      <div style="margin-left:auto"><button class="icon-btn" id="btn-modal-close" title="关闭">✕</button></div>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label>服务名称 *</label><input id="m-name"></div>
+      <div class="form-group"><label>工作目录 *</label><input id="m-cwd"></div>
+      <div class="form-group"><label>启动命令 *</label><input id="m-command"></div>
+      <div class="form-group"><label>监听端口（选填）</label><input id="m-port" type="number"></div>
+      <div class="form-group"><label>停止命令（选填，留空走默认停止策略）</label><input id="m-stopcmd" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger" id="btn-del-service" style="flex:0 0 auto">🗑 删除服务</button>
+      <button class="btn btn-primary" id="btn-save-service">💾 保存修改</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+/* ================== 全局状态 ================== */
+let services = [];            // 服务配置列表
+let checkedIds = new Set();   // 已勾选的服务 id
+let statuses = {};            // id -> { status, pid, port, portLive }
+let logs = { all: [] };       // id -> 日志行数组（含 all 聚合）
+let activeTab = 'all';        // 当前日志 tab
+
+const $ = (s) => document.querySelector(s);
+
+/* ================== 工具函数 ================== */
+
+/**
+ * 弹出 toast 通知
+ * @param {string} msg 提示文案
+ * @param {'ok'|'warn'|'err'} kind 类型
+ */
+function toast(msg, kind = 'ok') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  const icon = kind === 'ok' ? '✅' : kind === 'warn' ? '⚠️' : '❌';
+  el.innerHTML = `${icon} <span>${msg}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('out-anim'); setTimeout(() => el.remove(), 350); }, 3200);
+}
+
+/**
+ * 展示批量启动进度条
+ * @param {number} total 总数
+ * @param {number} done 已完成
+ * @param {string} text 文案
+ */
+function showProgress(total, done, text) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  $('#progress-zone').classList.add('visible');
+  $('#progress-fill').style.width = pct + '%';
+  $('#progress-pct').textContent = pct + '%';
+  $('#progress-text').textContent = text || `进度 ${done}/${total}`;
+}
+
+/**
+ * 调用后端 API 的封装
+ * @param {string} url 地址
+ * @param {Object} body POST body
+ */
+async function api(url, body) {
+  const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined;
+  const r = await fetch(url, opt);
+  return r.json();
+}
+
+/* ================== 服务卡片渲染 ================== */
+
+/**
+ * 单个服务的日志 tab 追加并按需渲染
+ * @param {string} id 服务 id
+ * @param {string} stream 来源 out/err/system
+ * @param {string} line 日志行
+ */
+function appendLog(id, stream, line) {
+  if (!logs[id]) logs[id] = [];
+  const entry = { id, stream, line };
+  logs[id].push(entry);
+  if (logs[id].length > 3000) logs[id].splice(0, logs[id].length - 3000);
+  logs.all.push(entry);
+  if (logs.all.length > 5000) logs.all.splice(0, logs.all.length - 5000);
+  if (activeTab === id || activeTab === 'all') renderLogLine(entry);
+}
+
+/**
+ * 渲染一行日志到终端面板
+ * @param {{stream:string, line:string}} entry 日志对象
+ */
+function renderLogLine(entry) {
+  const body = $('#term-body');
+  const empty = body.querySelector('.term-empty');
+  if (empty) empty.remove();
+  const div = document.createElement('div');
+  const t = new Date().toTimeString().slice(0, 8);
+  div.className = `log-line ${entry.stream}`;
+  div.innerHTML = `<span class="lv">${t}</span>${escapeHtml(entry.line)}`;
+  body.appendChild(div);
+  // 保持滚动在底部（用户手动上翻时暂停自动滚动）
+  const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
+  if (nearBottom) body.scrollTop = body.scrollHeight;
+}
+
+/**
+ * HTML 转义防止注入
+ * @param {string} s 原始文本
+ */
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/**
+ * 渲染全部服务卡片
+ */
+function renderCards() {
+  const wrap = $('#cards');
+  wrap.innerHTML = '';
+  if (!services.length) {
+    wrap.innerHTML = '<div class="empty-state"><div class="big">📭</div>暂无服务，点击右上角「服务配置」添加</div>';
+    return;
+  }
+  for (const svc of services) {
+    const st = statuses[svc.id] || { status: 'idle' };
+    const card = document.createElement('div');
+    card.className = `card ${checkedIds.has(svc.id) ? 'checked' : ''} ${st.status === 'running' || st.status === 'already' ? 'running-state' : ''} ${st.status === 'failed' ? 'failed-state' : ''}`;
+    card.dataset.id = svc.id;
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="checkbox"></div>
+        <div class="card-name" title="${escapeHtml(svc.name)}">${escapeHtml(svc.name)}</div>
+        <button class="edit-btn" data-act="edit" data-id="${svc.id}" title="编辑此服务配置">✏️</button>
+        <span class="status-dot st-${st.status}" id="dot-${svc.id}"></span>
+      </div>
+      <div class="card-body">
+        <div class="meta-row"><span class="k">命令</span><span class="v" title="${escapeHtml(svc.command)}">${escapeHtml(svc.command)}</span></div>
+        <div class="meta-row"><span class="k">目录</span><span class="v" title="${escapeHtml(svc.cwd)}">${escapeHtml(svc.cwd)}</span></div>
+        <div class="meta-row" style="gap:8px">
+          <span class="status-text st-${st.status}">${statusLabel(st)}</span>
+          ${st.pid ? `<span style="font-family:var(--mono);font-size:11px;color:var(--text-faint)">PID ${st.pid}</span>` : ''}
+          ${svc.port ? `<span class="port-badge ${st.portLive ? 'live' : ''}" id="badge-${svc.id}" style="margin-left:auto">:${svc.port}${st.portLive ? ' 在线' : ''}</span>` : ''}
+        </div>
+      </div>
+      <div class="card-foot">
+        <button class="btn btn-sm btn-primary" data-act="start" data-id="${svc.id}">▶ 启动</button>
+        <button class="btn btn-sm" data-act="stop" data-id="${svc.id}">⏹ 停止</button>
+        <button class="btn btn-sm" data-act="refresh" data-id="${svc.id}" title="刷新此服务状态（端口探活）">🔄</button>
+        <button class="btn btn-sm" data-act="log" data-id="${svc.id}" style="margin-left:auto">📜 日志</button>
+      </div>`;
+    wrap.appendChild(card);
+  }
+  updateCheckInfo();
+}
+
+/**
+ * 状态文案（含启动中动画提示）
+ * @param {Object} st 状态对象
+ */
+function statusLabel(st) {
+  const map = {
+    idle: '未启动', checking: '检查端口中...', starting: '启动中...', running: '运行中',
+    already: '运行中（守护/外部）', stopping: '停止中...', stopped: '已停止', failed: '启动失败',
+  };
+  return map[st.status] || st.status;
+}
+
+/**
+ * 更新「已选 N 项」提示
+ */
+function updateCheckInfo() {
+  $('#check-info').textContent = `已选 ${checkedIds.size} 项 / 共 ${services.length} 项`;
+}
+
+/**
+ * 仅更新单张卡片（避免整体重绘导致闪烁/滚动跳动）
+ * @param {string} id 服务 id
+ */
+function updateCard(id) {
+  const card = document.querySelector(`.card[data-id="${id}"]`);
+  if (!card) return;
+  const st = statuses[id] || { status: 'idle' };
+  card.className = `card ${checkedIds.has(id) ? 'checked' : ''} ${st.status === 'running' || st.status === 'already' ? 'running-state' : ''} ${st.status === 'failed' ? 'failed-state' : ''}`;
+  const dot = card.querySelector('.status-dot');
+  dot.className = `status-dot st-${st.status}`;
+  const txt = card.querySelector('.status-text');
+  txt.className = `status-text st-${st.status}`;
+  txt.textContent = statusLabel(st);
+  const pidEl = card.querySelector('[style*="PID"]');
+  if (pidEl) pidEl.remove();
+  if (st.pid) {
+    const pidSpan = document.createElement('span');
+    pidSpan.style.cssText = 'font-family:var(--mono);font-size:11px;color:var(--text-faint)';
+    pidSpan.textContent = `PID ${st.pid}`;
+    txt.after(pidSpan);
+  }
+  const badge = card.querySelector('.port-badge');
+  if (badge && statuses[id]) {
+    badge.classList.toggle('live', !!statuses[id].portLive);
+    badge.textContent = `:${statuses[id].port}${statuses[id].portLive ? ' 在线' : ''}`;
+  }
+}
+
+/* ================== 日志 Tab ================== */
+
+/**
+ * 渲染日志 tabs
+ */
+function renderTabs() {
+  const tabs = $('#term-tabs');
+  const fixed = $('#term-tabs-static'); // 「全部」固定区（不参与滚动）
+  tabs.innerHTML = '';
+  fixed.innerHTML = '';
+  const mk = (id, label, host) => {
+    const t = document.createElement('div');
+    t.className = `term-tab ${activeTab === id ? 'active' : ''}`;
+    t.textContent = label;
+    t.onclick = () => { activeTab = id; renderTabs(); replayLogs(); };
+    host.appendChild(t);
+  };
+  mk('all', '📊 全部', fixed);
+  for (const svc of services) mk(svc.id, svc.name, tabs);
+}
+
+/**
+ * 切换 tab 时重放该 tab 的历史日志
+ */
+function replayLogs() {
+  const body = $('#term-body');
+  body.innerHTML = '';
+  const list = activeTab === 'all' ? logs.all : (logs[activeTab] || []);
+  if (!list.length) { body.innerHTML = '<div class="term-empty">该服务暂无日志</div>'; return; }
+  for (const e of list.slice(-500)) renderLogLine(e);
+}
+
+/* ================== SSE 实时事件流 ================== */
+
+/**
+ * 建立 SSE 连接，处理日志/状态/进度事件
+ */
+function connectSSE() {
+  const es = new EventSource('/api/events');
+  es.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    if (d.type === 'log') {
+      appendLog(d.id, d.stream, d.line);
+    } else if (d.type === 'status') {
+      if (!statuses[d.id]) statuses[d.id] = {};
+      statuses[d.id].status = d.status;
+      statuses[d.id].pid = d.pid;
+      // 端口在线标记：有 PID 视为在线；停止/失败/未启动时端口必然不再在线，同步更新徽标显示
+      if (d.pid) statuses[d.id].portLive = true;
+      else if (['stopped', 'failed', 'idle'].includes(d.status)) statuses[d.id].portLive = false;
+      updateCard(d.id);
+    } else if (d.type === 'progress') {
+      showProgress(d.total, d.done, d.text);
+      if (d.finished) toast(d.text, 'ok');
+    } else if (d.type === 'init') {
+      for (const [id, st] of Object.entries(d.statuses)) {
+        if (!statuses[id]) statuses[id] = {};
+        Object.assign(statuses[id], st);
+        updateCard(id);
+      }
+    }
+  };
+  es.onerror = () => { /* 自动重连由浏览器处理 */ };
+}
+
+/* ================== 状态刷新 ================== */
+
+/**
+ * 拉取所有服务的实时状态（含端口探活）
+ * @param {boolean} silent 静默模式：不弹 toast（用于启停后的自动同步）
+ */
+async function refreshStatus(silent) {
+  const btn = $('#btn-refresh');
+  btn.disabled = true;
+  btn.textContent = '⏳ 检测中...';
+  try {
+    const list = await api('/api/status');
+    statuses = {};
+    for (const s of list) statuses[s.id] = s;
+    renderCards();
+    renderTabs();
+    if (!silent) {
+      const running = list.filter((s) => s.portLive).length;
+      toast(`状态已刷新：${running}/${list.length} 个服务端口在线`, 'ok');
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔄 刷新状态';
+  }
+}
+
+/* ================== 配置抽屉 ================== */
+
+/* ================== 编辑服务弹窗 ================== */
+
+/** 服务编辑弹窗当前编辑的服务 id */
+let modalEditId = null;
+
+/** 配置版本号：与服务端 config.json 的 rev 保持一致，用于保存冲突检测 */
+let configRev = 0;
+
+/**
+ * 从服务器重新加载最新配置并刷新页面显示
+ * （配置可能被配置文件直接编辑或另一个页面标签修改，任何配置操作前都先同步）
+ * @returns {Promise<Object>} 最新配置 {rev, services}
+ */
+async function reloadConfig() {
+  const cfg = await api('/api/config');
+  services = cfg.services || [];
+  configRev = cfg.rev || 0;
+  renderCards();
+  renderTabs();
+  return cfg;
+}
+
+/**
+ * 应用服务端返回的配置（保存成功 / 409 冲突时统一入口）
+ * @param {Object} cfg {rev, services}
+ */
+function adoptConfig(cfg) {
+  services = cfg.services || [];
+  configRev = cfg.rev || 0;
+  renderCards();
+  renderTabs();
+}
+
+/**
+ * 打开编辑弹窗：先同步最新配置（防止覆盖外部修改），再填充当前服务配置
+ * @param {string} id 服务 id
+ */
+async function openModal(id) {
+  try { await reloadConfig(); } catch (e) { /* 加载失败仍用内存数据 */ }
+  const svc = services.find((s) => s.id === id);
+  if (!svc) { toast('服务不存在（可能已被删除）', 'err'); return; }
+  modalEditId = id;
+  $('#modal-title').textContent = `✏️ 编辑服务：${svc.name}`;
+  $('#m-name').value = svc.name;
+  $('#m-cwd').value = svc.cwd;
+  $('#m-command').value = svc.command;
+  $('#m-port').value = svc.port || '';
+  $('#m-stopcmd').value = svc.stopCommand || '';
+  $('#modal-mask').classList.add('open');
+}
+
+/**
+ * 关闭编辑弹窗并清空表单
+ */
+function closeModal() {
+  modalEditId = null;
+  $('#modal-mask').classList.remove('open');
+}
+
+/* ================== 新增服务抽屉 ================== */
+
+/**
+ * 打开/关闭新增服务抽屉
+ * @param {boolean} open 是否打开
+ */
+function toggleDrawer(open) {
+  $('#drawer').classList.toggle('open', open);
+  $('#drawer-mask').classList.toggle('open', open);
+}
+
+/* ================== 事件绑定 ================== */
+
+// 卡片点击：勾选切换（按钮点击除外）
+$('#cards').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const id = act.dataset.id;
+    if (act.dataset.act === 'start') { api('/api/start', { id }).then(() => toast('启动指令已下发', 'ok')).catch(() => toast('启动失败', 'err')); setTimeout(() => refreshStatus(true), 4500); }
+    if (act.dataset.act === 'stop') { api('/api/stop', { id }).then(() => toast('停止指令已下发', 'ok')); setTimeout(() => refreshStatus(true), 5000); }
+    if (act.dataset.act === 'log') { activeTab = id; renderTabs(); replayLogs(); }
+    if (act.dataset.act === 'edit') { openModal(id); }
+    if (act.dataset.act === 'refresh') { // 刷新该服务状态：端口探活并更新卡片显示
+      const btnEl = act;
+      const name = (services.find((x) => x.id === id) || {}).name || id;
+      btnEl.classList.add('spin');
+      api('/api/status').then((list) => {
+        for (const s of list) statuses[s.id] = Object.assign(statuses[s.id] || {}, s);
+        updateCard(id);
+        const st = statuses[id] || {};
+        toast(`${name}：${statusLabel[st.status] || st.status}${st.portLive ? ' · 端口在线' : ''}`, st.portLive ? 'ok' : 'warn');
+      }).catch(() => toast('状态获取失败', 'err')).finally(() => btnEl.classList.remove('spin'));
+    }
+    return;
+  }
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const id = card.dataset.id;
+  if (checkedIds.has(id)) checkedIds.delete(id); else checkedIds.add(id);
+  card.classList.toggle('checked', checkedIds.has(id));
+  updateCheckInfo();
+});
+
+// 批量启动选中服务
+$('#btn-start-all').addEventListener('click', async () => {
+  const ids = [...checkedIds];
+  if (!ids.length) { toast('请先勾选要启动的服务', 'warn'); return; }
+  showProgress(ids.length, 0, `开始启动 ${ids.length} 个服务...`);
+  await api('/api/start-batch', { ids });
+});
+
+// 停止全部
+$('#btn-stop-all').addEventListener('click', async () => {
+  const ids = services.map((s) => s.id);
+  for (const id of ids) { await api('/api/stop', { id }); }
+  toast('停止指令已全部下发', 'ok');
+});
+
+// 刷新状态
+$('#btn-refresh').addEventListener('click', refreshStatus);
+
+/* ================== 白天/黑夜主题切换 ================== */
+
+/**
+ * 应用主题：切换 body.light 类并同步按钮文案，选择记忆到 localStorage
+ * @param {string} t 'dark' | 'light'
+ */
+function applyTheme(t) {
+  document.body.classList.toggle('light', t === 'light');
+  $('#btn-theme').textContent = t === 'light' ? '🌙' : '☀️'; // 只显示图标
+  $('#btn-theme').title = t === 'light' ? '切换到黑夜模式' : '切换到白天模式';
+  localStorage.setItem('theme', t);
+}
+$('#btn-theme').addEventListener('click', () => {
+  applyTheme(document.body.classList.contains('light') ? 'dark' : 'light');
+});
+// 初始化主题：优先取上次记忆，默认黑夜
+applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
+
+// 日志面板操作
+$('#btn-clear-log').addEventListener('click', () => {
+  if (activeTab === 'all') logs.all = []; else logs[activeTab] = [];
+  $('#term-body').innerHTML = '<div class="term-empty">日志已清空</div>';
+});
+$('#btn-copy-log').addEventListener('click', () => {
+  const list = activeTab === 'all' ? logs.all : (logs[activeTab] || []);
+  const text = list.map((e) => e.line).join('\n');
+  navigator.clipboard.writeText(text).then(() => toast('日志已复制到剪贴板', 'ok'));
+});
+
+// tab 栏滚轮横向滚动：悬停时滚轮（上下/左右）转为 tab 栏左右滚动
+$('#term-tabs').addEventListener('wheel', (e) => {
+  const el = e.currentTarget;
+  if (el.scrollWidth <= el.clientWidth) return; // 未溢出时不拦截默认行为
+  e.preventDefault();
+  el.scrollLeft += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+}, { passive: false });
+
+// 终端面板高度拖拽调节（拖顶部边缘条），松手后记忆到 localStorage
+(function () {
+  const term = $('.terminal');
+  const handle = $('#term-resize');
+  const MIN_H = 140; // 最小高度
+  const BOTTOM_KEEP = 220; // 拖大时距窗口底部至少保留的空间
+  const saved = parseInt(localStorage.getItem('term-height'), 10);
+  if (saved >= MIN_H) term.style.height = saved + 'px';
+  /** 开始拖拽：记录起点并挂接全局移动/松开监听 */
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = term.getBoundingClientRect().height;
+    handle.classList.add('dragging');
+    document.body.classList.add('term-resizing');
+    /** 拖拽中：向上拖增高、向下拖减低，并做范围钳制 */
+    const onMove = (ev) => {
+      const max = window.innerHeight - BOTTOM_KEEP;
+      const h = Math.min(max, Math.max(MIN_H, startH + (startY - ev.clientY)));
+      term.style.height = h + 'px';
+    };
+    /** 结束拖拽：解除监听并保存当前高度 */
+    const onUp = () => {
+      handle.classList.remove('dragging');
+      document.body.classList.remove('term-resizing');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      localStorage.setItem('term-height', String(Math.round(term.getBoundingClientRect().height)));
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+})();
+
+// 新增服务抽屉
+$('#btn-config').addEventListener('click', () => toggleDrawer(true));
+$('#btn-drawer-close').addEventListener('click', () => toggleDrawer(false));
+$('#btn-drawer-cancel').addEventListener('click', () => toggleDrawer(false));
+$('#drawer-mask').addEventListener('click', () => toggleDrawer(false));
+
+// 抽屉：新增服务并立即保存到 config.json（单服务新增，不整体覆盖）
+$('#btn-add-service').addEventListener('click', async () => {
+  const name = $('#f-name').value.trim();
+  const cwd = $('#f-cwd').value.trim();
+  const command = $('#f-command').value.trim();
+  const port = parseInt($('#f-port').value, 10);
+  const stopCommand = $('#f-stopcmd').value.trim();
+  if (!name || !cwd || !command) { toast('名称、目录、命令为必填项', 'err'); return; }
+  try { await reloadConfig(); } catch (e) { /* 用当前内存版本 */ }
+  const svc = { id: 'svc-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, cwd, command, port: port || null, stopCommand: stopCommand || null, checked: false };
+  const cfg = await api('/api/config/service', { rev: configRev, service: svc });
+  adoptConfig(cfg);
+  $('#f-name').value = $('#f-cwd').value = $('#f-command').value = $('#f-port').value = $('#f-stopcmd').value = '';
+  toast(`「${name}」已添加并保存到 config.json`, 'ok');
+});
+
+// 编辑弹窗：关闭
+$('#btn-modal-close').addEventListener('click', closeModal);
+$('#modal-mask').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeModal(); });
+
+// 编辑弹窗：保存修改（单服务更新，不整体覆盖）
+$('#btn-save-service').addEventListener('click', async () => {
+  const svc = services.find((s) => s.id === modalEditId);
+  if (!svc) return;
+  const name = $('#m-name').value.trim();
+  const cwd = $('#m-cwd').value.trim();
+  const command = $('#m-command').value.trim();
+  if (!name || !cwd || !command) { toast('名称、目录、命令为必填项', 'err'); return; }
+  const updated = { id: svc.id, name, cwd, command, port: parseInt($('#m-port').value, 10) || null, stopCommand: $('#m-stopcmd').value.trim() || null, checked: false };
+  try {
+    const cfg = await api('/api/config/service', { rev: configRev, service: updated });
+    adoptConfig(cfg);
+    closeModal();
+    toast(`「${name}」配置已保存`, 'ok');
+  } catch (e) {
+    // 409：配置文件被外部修改过（rev 不一致），加载最新配置让用户重试，绝不覆盖
+    try { const latest = await api('/api/config'); adoptConfig(latest); } catch (e2) { /* 忽略 */ }
+    toast('配置已被外部修改（如直接编辑过 config.json），已加载最新配置，请重新编辑保存', 'warn');
+  }
+});
+
+// 编辑弹窗：删除服务（单服务删除，不整体覆盖）
+$('#btn-del-service').addEventListener('click', async () => {
+  if (!modalEditId) return;
+  const svc = services.find((s) => s.id === modalEditId);
+  try { await reloadConfig(); } catch (e) { /* 用当前内存版本 */ }
+  try {
+    const cfg = await api('/api/config/delete', { rev: configRev, id: modalEditId });
+    adoptConfig(cfg);
+    checkedIds.delete(modalEditId);
+    closeModal();
+    toast(`「${svc ? svc.name : '服务'}」已删除`, 'warn');
+  } catch (e) {
+    try { const latest = await api('/api/config'); adoptConfig(latest); } catch (e2) { /* 忽略 */ }
+    toast('配置已被外部修改，已加载最新配置', 'warn');
+  }
+});
+
+/* ================== 页面初始化 ================== */
+
+/**
+ * 初始化：加载配置 → 回放各服务本轮日志 → 渲染 → 连接 SSE → 拉取状态
+ */
+async function init() {
+  const cfg = await api('/api/config');
+  services = cfg.services || [];
+  configRev = cfg.rev || 0;
+  // 默认不勾选任何服务，需要启动时手动勾选
+  // 回放：拉取各服务当前这一轮运行的日志（服务重启后后端缓冲已清空，只会拿到本轮日志）
+  const all = [];
+  for (const svc of services) {
+    try {
+      const list = await api(`/api/logs?id=${svc.id}`);
+      logs[svc.id] = list.map((e) => ({ id: svc.id, stream: e.stream, line: e.line }));
+      all.push(...logs[svc.id]);
+    } catch (e) { /* 单个服务日志缺失不影响整体 */ }
+  }
+  logs.all = all.slice(-5000);
+  renderCards();
+  renderTabs();
+  if (activeTab !== 'all' || logs.all.length) replayLogs();
+  connectSSE();
+  await refreshStatus();
+  // 显示日志目录与配置文件位置
+  try {
+    const meta = await api('/api/meta');
+    const el = $('#log-dir');
+    el.textContent = `📁 日志: ${meta.logDir}`;
+    el.title = `日志目录: ${meta.logDir}\n配置文件: ${meta.configPath}`;
+  } catch (e) { /* 忽略 */ }
+}
+init();
+</script>
+</body>
+</html>
