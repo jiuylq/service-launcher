@@ -44,7 +44,17 @@
       "port": 5678,
       "stopCommand": null,
       "checked": false
+    },
+    {
+      "id": "svc-mxiubm2qn9f",
+      "type": "command",
+      "name": "service-launcher git",
+      "cwd": "D:\\Tools\\Bash\\service-launcher",
+      "command": "git status",
+      "port": null,
+      "stopCommand": null,
+      "checked": false
     }
   ],
-  "rev": 14
+  "rev": 17
 }

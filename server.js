@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
+const os = require('os');
 const { spawn, exec } = require('child_process');
 
 const HTTP_PORT = 3777; // 管理页面端口
@@ -63,14 +64,16 @@ function saveConfig(cfg) {
 }
 
 /** 配置字段中文名（用于日志展示变更明细） */
-const CFG_FIELD_LABELS = { name: '名称', cwd: '目录', command: '启动命令', port: '端口', stopCommand: '停止命令' };
+const CFG_FIELD_LABELS = { type: '类型', name: '名称', cwd: '目录', command: '启动命令', port: '端口', stopCommand: '停止命令' };
 
 /**
- * 配置字段显示值（空值统一显示为 (空)）
+ * 配置字段显示值（空值统一显示为 (空)；type 字段显示中文名）
  * @param {*} v 字段值
+ * @param {string} [k] 字段名（用于 type 特殊映射）
  * @returns {string}
  */
-function cfgVal(v) {
+function cfgVal(v, k) {
+  if (k === 'type') return v === 'command' ? '执行命令' : '服务';
   return v === null || v === undefined || v === '' ? '(空)' : String(v);
 }
 
@@ -83,14 +86,14 @@ function logConfigChange(oldSvc, newSvc) {
   if (!oldSvc) {
     pushLog(newSvc.id, 'system', `⚙️ 新增服务配置「${newSvc.name}」:`);
     for (const k of Object.keys(CFG_FIELD_LABELS)) {
-      pushLog(newSvc.id, 'system', `   • ${CFG_FIELD_LABELS[k]}: ${cfgVal(newSvc[k])}`);
+      pushLog(newSvc.id, 'system', `   • ${CFG_FIELD_LABELS[k]}: ${cfgVal(newSvc[k], k)}`);
     }
     return;
   }
   const changes = [];
   for (const k of Object.keys(CFG_FIELD_LABELS)) {
-    if (cfgVal(oldSvc[k]) !== cfgVal(newSvc[k])) {
-      changes.push(`   • ${CFG_FIELD_LABELS[k]}: ${cfgVal(oldSvc[k])} → ${cfgVal(newSvc[k])}`);
+    if (cfgVal(oldSvc[k], k) !== cfgVal(newSvc[k], k)) {
+      changes.push(`   • ${CFG_FIELD_LABELS[k]}: ${cfgVal(oldSvc[k], k)} → ${cfgVal(newSvc[k], k)}`);
     }
   }
   if (!changes.length) {
@@ -179,18 +182,36 @@ async function getStatus(id) {
 }
 
 /**
- * TCP 端口探活：连接 127.0.0.1:port，连通即视为服务已监听
+ * 本机所有 IPv4 地址列表（回环 + 各网卡局域网地址，去重）
+ * 服务可能只绑定在某个具体网卡 IP 上而非 127.0.0.1，探活需要覆盖所有地址
+ * @returns {string[]} 地址列表
+ */
+function localHosts() {
+  const hosts = ['127.0.0.1'];
+  const ifaces = os.networkInterfaces();
+  for (const name of Object.keys(ifaces)) {
+    for (const it of ifaces[name] || []) {
+      if (it.family === 'IPv4' && !it.internal && !hosts.includes(it.address)) hosts.push(it.address);
+    }
+  }
+  return hosts;
+}
+
+/**
+ * TCP 端口探活：并发连接本机所有 IPv4 地址（127.0.0.1 + 局域网 IP），任一连通即视为服务已监听
  * @param {number} port 端口号
  * @returns {Promise<boolean>} 是否有服务监听
  */
 function checkPort(port) {
-  return new Promise((resolve) => {
-    const sock = net.connect({ port, host: '127.0.0.1' });
+  /** 探测单个地址 */
+  const probe = (host) => new Promise((resolve) => {
+    const sock = net.connect({ port, host });
     sock.setTimeout(800);
     sock.on('connect', () => { sock.destroy(); resolve(true); });
     sock.on('error', () => resolve(false));
     sock.on('timeout', () => { sock.destroy(); resolve(false); });
   });
+  return Promise.all(localHosts().map(probe)).then((rs) => rs.some(Boolean));
 }
 
 /**
@@ -229,12 +250,13 @@ function pollPortUntilReady(id, svc) {
 async function startService(id) {
   const svc = loadConfig().services.find((s) => s.id === id);
   if (!svc) return { ok: false, status: 'not_found' };
+  const isCmd = svc.type === 'command'; // 命令任务：一次性执行，不做端口检查/轮询
   if (state.runners.has(id)) {
-    pushLog(id, 'system', '该服务已由本工具启动，无需重复启动');
+    pushLog(id, 'system', isCmd ? '该命令正在执行中，请等待完成' : '该服务已由本工具启动，无需重复启动');
     return { ok: true, status: state.statuses.get(id)?.status || STATUS.RUNNING };
   }
 
-  // 1) 启动前检查：端口是否已被占用（说明服务可能已在运行）
+  // 1) 启动前检查：端口是否已被占用（说明服务可能已在运行）；命令任务跳过
   setStatus(id, STATUS.CHECKING);
   if (svc.port) {
     pushLog(id, 'system', `🔍 启动前检查：探测端口 ${svc.port} ...`);
@@ -245,6 +267,8 @@ async function startService(id) {
       return { ok: true, status: STATUS.ALREADY };
     }
     pushLog(id, 'system', `✔ 端口 ${svc.port} 空闲，开始启动...`);
+  } else if (isCmd) {
+    pushLog(id, 'system', '⚡ 命令任务：无端口检测，直接执行...');
   } else {
     pushLog(id, 'system', '🔍 该服务未配置端口，跳过启动前检查，直接启动...');
   }
@@ -252,7 +276,7 @@ async function startService(id) {
   // 2) spawn 启动（shell:true 以支持 pnpm.cmd / nginx.exe 等命令）
   // 新一轮启动：清空内存日志缓冲（页面只显示本轮日志，文件日志继续追加历史）
   state.logs.set(id, []);
-  pushLog(id, 'system', '▶ ────── 新一轮服务启动 ──────');
+  pushLog(id, 'system', `▶ ────── ${isCmd ? '执行命令' : '新一轮服务启动'} ──────`);
   setStatus(id, STATUS.STARTING);
   let proc;
   try {
@@ -296,6 +320,10 @@ async function startService(id) {
           pushLog(id, 'system', code === 0 ? '■ 进程已退出 (code 0)' : `⚠️ 进程异常退出 (code ${code})`);
         }
       });
+    } else if (svcNow && svcNow.type === 'command') {
+      // 命令任务：无端口概念，按退出码判定完成/失败
+      setStatus(id, code === 0 ? STATUS.STOPPED : STATUS.FAILED);
+      pushLog(id, 'system', code === 0 ? `■ 命令执行完成 (code 0, PID: ${pid})` : `⚠️ 命令执行失败 (code ${code}, PID: ${pid})`);
     } else {
       setStatus(id, code === 0 ? STATUS.STOPPED : STATUS.FAILED);
       pushLog(id, 'system', code === 0 ? '■ 进程已退出 (code 0)' : `⚠️ 进程异常退出 (code ${code})`);
@@ -394,6 +422,11 @@ async function verifyStopped(id, svc) {
 async function stopService(id) {
   const svc = loadConfig().services.find((s) => s.id === id);
   if (!svc) return false;
+  if (svc.type === 'command') {
+    // 命令任务是一次性执行，无停止概念
+    pushLog(id, 'system', 'ℹ️ 命令任务无需停止');
+    return { ok: false, status: 'command' };
+  }
   const runner = state.runners.get(id);
   setStatus(id, STATUS.STOPPING);
 
@@ -532,7 +565,7 @@ async function handleRequest(req, res) {
       if (body.rev != null && body.rev !== cfg.rev) {
         return sendJson(res, 409, Object.assign({ error: '配置已被外部修改，请基于最新配置重试' }, cfg));
       }
-      const norm = { id: svc.id, name: svc.name, cwd: svc.cwd, command: svc.command, port: svc.port || null, stopCommand: svc.stopCommand || null, checked: false };
+      const norm = { id: svc.id, type: svc.type === 'command' ? 'command' : 'service', name: svc.name, cwd: svc.cwd, command: svc.command, port: svc.port || null, stopCommand: svc.stopCommand || null, checked: false };
       const i = cfg.services.findIndex((s) => s.id === svc.id);
       const oldSvc = i >= 0 ? cfg.services[i] : null;
       if (i >= 0) cfg.services[i] = norm; else cfg.services.push(norm);
@@ -605,10 +638,13 @@ server.on('error', (err) => {
   }
   throw err;
 });
-server.listen(HTTP_PORT, '127.0.0.1', () => {
+server.listen(HTTP_PORT, () => {
+  // 不绑定具体地址 = 监听本机所有网卡，局域网内其他设备可通过本机 IP 访问管理页面
+  const lanIps = localHosts().filter((h) => h !== '127.0.0.1');
   console.log('==============================================');
   console.log('  ⚡ Service Launcher 已启动');
-  console.log(`  ➜ 打开浏览器访问: http://127.0.0.1:${HTTP_PORT}`);
+  console.log(`  ➜ 本机访问: http://127.0.0.1:${HTTP_PORT}`);
+  if (lanIps.length) console.log(`  ➜ 局域网访问: http://${lanIps.join(` 或 http://`)}:${HTTP_PORT}`);
   console.log(`  ➜ 配置文件: ${CONFIG_PATH}`);
   console.log(`  ➜ 日志目录: ${LOG_DIR}`);
   console.log('  ➜ Ctrl+C 退出管理页面（不影响已启动的服务）');

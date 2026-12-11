@@ -1,0 +1,15 @@
+[2026-12-11 18:15:56][system] ⚙️ 新增服务配置「测试命令任务」:
+[2026-12-11 18:15:56][system]    • 类型: 执行命令
+[2026-12-11 18:15:56][system]    • 名称: 测试命令任务
+[2026-12-11 18:15:56][system]    • 启动命令: ping 127.0.0.1 -n 3 > nul & echo CMD_TEST_DONE
+[2026-12-11 18:15:56][system]    • 目录: D:\Tools\Bash
+[2026-12-11 18:15:56][system]    • 端口: (空)
+[2026-12-11 18:15:56][system]    • 停止命令: (空)
+[2026-12-11 18:15:56][system] ⚡ 命令任务：无端口检测，直接执行...
+[2026-12-11 18:15:57][system] ▶ 已执行: ping 127.0.0.1 -n 3 > nul & echo CMD_TEST_DONE  (PID: 14304)
+[2026-12-11 18:15:56][system] ▶ ────── 执行命令 ──────
+[2026-12-11 18:15:57][err] 'ping' is not recognized as an internal or external command,
+[2026-12-11 18:15:57][err] operable program or batch file.
+[2026-12-11 18:15:57][out] CMD_TEST_DONE
+[2026-12-11 18:15:57][system] ■ 命令执行完成 (code 0, PID: 14304)
+[2026-12-11 18:17:07][system] 🗑️ 服务「测试命令任务」已从配置中删除 (命令: ping 127.0.0.1 -n 3 > nul & echo CMD_TEST_DONE, 目录: D:\Tools\Bash)

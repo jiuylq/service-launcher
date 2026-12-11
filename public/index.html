@@ -149,6 +149,24 @@ body {
 .card.failed-state { border-color: rgba(248, 113, 113, 0.5); }
 
 .card-top { display: flex; align-items: flex-start; gap: 11px; }
+
+/* 类型筛选 tab */
+.type-tabs { display: flex; gap: 6px; }
+.type-tab {
+  font-size: 13px; font-weight: 500; padding: 6px 16px; border-radius: 10px; cursor: pointer;
+  color: var(--text-dim); border: 1px solid var(--border); background: var(--bg-card);
+  transition: all 0.2s; user-select: none;
+}
+.type-tab:hover { color: var(--text); background: var(--bg-card-hover); }
+.type-tab.active { color: #fff; background: linear-gradient(135deg, #4f46e5, #0891b2); border-color: transparent; }
+body.light .type-tab.active { color: #fff; }
+
+/* 命令任务类型徽标 */
+.type-badge {
+  font-size: 11px; padding: 2px 9px; border-radius: 99px; font-family: var(--mono);
+  background: rgba(139, 92, 246, 0.13); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.3);
+}
+body.light .type-badge { color: #7c3aed; }
 .card-name { font-size: 15.5px; font-weight: 650; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-body { margin: 10px 0 12px; display: flex; flex-direction: column; gap: 5px; }
 .meta-row { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text-dim); }
@@ -236,6 +254,11 @@ body.term-resizing iframe, body.term-resizing .card { pointer-events: none; }
 .log-line.out { color: #c4d0e4; }
 .log-line.err { color: #fda4af; }
 .log-line.system { color: #7dd3fc; }
+/* 白天模式：日志文字换成深色系，保证白底可读 */
+body.light .log-line.out { color: #334155; }
+body.light .log-line.err { color: #be123c; }
+body.light .log-line.system { color: #0369a1; }
+body.light .term-body::-webkit-scrollbar-thumb { background: rgba(13, 22, 40, 0.18); }
 .term-empty { height: 100%; display: grid; place-items: center; color: var(--text-faint); font-size: 12.5px; }
 
 /* ============ 配置抽屉 ============ */
@@ -304,6 +327,36 @@ body.term-resizing iframe, body.term-resizing .card { pointer-events: none; }
 }
 .form-group input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.15); }
 .form-group input::placeholder { color: var(--text-faint); }
+/* 自定义下拉组件（自绘弹出列表，摆脱原生 select 的系统样式） */
+.cselect { position: relative; }
+.cselect-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  padding: 9px 13px; border-radius: 9px; border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 13px;
+  font-family: var(--mono); outline: none; transition: all 0.2s; cursor: pointer;
+}
+.cselect-btn:hover { border-color: rgba(108, 140, 255, 0.45); }
+.cselect.open .cselect-btn { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.15); }
+.cselect-arrow { margin-left: auto; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--text-faint); transition: transform 0.2s; flex-shrink: 0; }
+.cselect.open .cselect-arrow { transform: rotate(180deg); }
+.cselect-list {
+  position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 80;
+  background: #141927; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 5px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  opacity: 0; transform: translateY(-5px); pointer-events: none; transition: all 0.18s;
+}
+.cselect.open .cselect-list { opacity: 1; transform: none; pointer-events: auto; }
+.cselect-opt {
+  padding: 9px 11px; border-radius: 7px; font-size: 13px; font-family: var(--mono);
+  color: var(--text-dim); cursor: pointer; display: flex; align-items: center; transition: background 0.15s, color 0.15s;
+}
+.cselect-opt:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.cselect-opt.selected { color: var(--accent-2); background: rgba(8, 145, 178, 0.1); }
+.cselect-opt.selected::after { content: '✓'; margin-left: auto; font-weight: 700; }
+body.light .cselect-btn { background: #fff; }
+body.light .cselect-list { background: #fff; border-color: var(--border); box-shadow: 0 12px 32px rgba(13, 22, 40, 0.18); }
+body.light .cselect-opt:hover { background: rgba(13, 22, 40, 0.05); }
+body.light .cselect-opt.selected { color: #0891b2; background: rgba(8, 145, 178, 0.08); }
 
 /* ============ Toast 通知 ============ */
 .toasts { position: fixed; top: 20px; right: 24px; z-index: 99; display: flex; flex-direction: column; gap: 10px; }
@@ -358,6 +411,13 @@ body.term-resizing iframe, body.term-resizing .card { pointer-events: none; }
     </div>
   </div>
 
+  <!-- 类型筛选 tab -->
+  <div class="type-tabs" id="type-tabs">
+    <div class="type-tab active" data-tf="all">📋 全部</div>
+    <div class="type-tab" data-tf="service">🛠️ 服务</div>
+    <div class="type-tab" data-tf="command">⚡ 命令</div>
+  </div>
+
   <!-- 服务卡片网格 -->
   <div class="cards" id="cards"></div>
 
@@ -384,11 +444,20 @@ body.term-resizing iframe, body.term-resizing .card { pointer-events: none; }
     <div style="margin-left:auto"><button class="icon-btn" id="btn-drawer-close" title="关闭">✕</button></div>
   </div>
   <div class="drawer-body">
-    <div class="form-group"><label>服务名称 *</label><input id="f-name" placeholder="如: json-server"></div>
+    <div class="form-group"><label>配置类型</label>
+      <div class="cselect" id="cs-f-type" data-value="service">
+        <button type="button" class="cselect-btn"><span class="cselect-label">🛠️ 服务（常驻运行，支持端口检测/停止）</span><span class="cselect-arrow"></span></button>
+        <div class="cselect-list">
+          <div class="cselect-opt selected" data-value="service">🛠️ 服务（常驻运行，支持端口检测/停止）</div>
+          <div class="cselect-opt" data-value="command">⚡ 执行命令（一次性运行，输出日志）</div>
+        </div>
+      </div>
+    </div>
+    <div class="form-group"><label>名称 *</label><input id="f-name" placeholder="如: json-server"></div>
     <div class="form-group"><label>工作目录 *</label><input id="f-cwd" placeholder="D:\Project\xxx"></div>
     <div class="form-group"><label>启动命令 *</label><input id="f-command" placeholder="如: node index.js / pnpm run dev"></div>
-    <div class="form-group"><label>监听端口（选填，用于启动前检查与就绪判断）</label><input id="f-port" placeholder="如: 5666" type="number"></div>
-    <div class="form-group"><label>停止命令（选填，如 npx -y whistle stop / nginx.exe -s stop）</label><input id="f-stopcmd" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
+    <div class="form-group" id="fg-port"><label>监听端口（选填，用于启动前检查与就绪判断）</label><input id="f-port" placeholder="如: 5666" type="number"></div>
+    <div class="form-group" id="fg-stopcmd"><label>停止命令（选填，如 npx -y whistle stop / nginx.exe -s stop）</label><input id="f-stopcmd" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
     <button class="btn btn-primary" id="btn-add-service" style="width:100%">＋ 添加并保存</button>
   </div>
   <div class="drawer-foot">
@@ -404,11 +473,20 @@ body.term-resizing iframe, body.term-resizing .card { pointer-events: none; }
       <div style="margin-left:auto"><button class="icon-btn" id="btn-modal-close" title="关闭">✕</button></div>
     </div>
     <div class="modal-body">
-      <div class="form-group"><label>服务名称 *</label><input id="m-name"></div>
+      <div class="form-group"><label>配置类型</label>
+        <div class="cselect" id="cs-m-type" data-value="service">
+          <button type="button" class="cselect-btn"><span class="cselect-label">🛠️ 服务（常驻运行，支持端口检测/停止）</span><span class="cselect-arrow"></span></button>
+          <div class="cselect-list">
+            <div class="cselect-opt selected" data-value="service">🛠️ 服务（常驻运行，支持端口检测/停止）</div>
+            <div class="cselect-opt" data-value="command">⚡ 执行命令（一次性运行，输出日志）</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group"><label>名称 *</label><input id="m-name"></div>
       <div class="form-group"><label>工作目录 *</label><input id="m-cwd"></div>
       <div class="form-group"><label>启动命令 *</label><input id="m-command"></div>
-      <div class="form-group"><label>监听端口（选填）</label><input id="m-port" type="number"></div>
-      <div class="form-group"><label>停止命令（选填，留空走默认停止策略）</label><input id="m-stopcmd" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
+      <div class="form-group" id="mg-port"><label>监听端口（选填）</label><input id="m-port" type="number"></div>
+      <div class="form-group" id="mg-stopcmd"><label>停止命令（选填，留空走默认停止策略）</label><input id="m-stopcmd" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-danger" id="btn-del-service" style="flex:0 0 auto">🗑 删除服务</button>
@@ -424,6 +502,7 @@ body.term-resizing iframe, body.term-resizing .card { pointer-events: none; }
 let services = [];            // 服务配置列表
 let checkedIds = new Set();   // 已勾选的服务 id
 let statuses = {};            // id -> { status, pid, port, portLive }
+let typeFilter = 'all';       // 卡片类型筛选：all=全部 / service=服务 / command=命令
 let logs = { all: [] };       // id -> 日志行数组（含 all 聚合）
 let activeTab = 'all';        // 当前日志 tab
 
@@ -515,17 +594,19 @@ function escapeHtml(s) {
 }
 
 /**
- * 渲染全部服务卡片
+ * 渲染全部服务卡片（按类型筛选：all=全部 / service=服务 / command=命令）
  */
 function renderCards() {
   const wrap = $('#cards');
   wrap.innerHTML = '';
-  if (!services.length) {
-    wrap.innerHTML = '<div class="empty-state"><div class="big">📭</div>暂无服务，点击右上角「服务配置」添加</div>';
+  const list = services.filter((s) => typeFilter === 'all' || (s.type || 'service') === typeFilter);
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-state"><div class="big">📭</div>${typeFilter === 'all' ? '暂无配置，点击右上角「新增服务」添加' : '该类型下暂无配置'}</div>`;
     return;
   }
-  for (const svc of services) {
+  for (const svc of list) {
     const st = statuses[svc.id] || { status: 'idle' };
+    const isCmd = (svc.type || 'service') === 'command';
     const card = document.createElement('div');
     card.className = `card ${checkedIds.has(svc.id) ? 'checked' : ''} ${st.status === 'running' || st.status === 'already' ? 'running-state' : ''} ${st.status === 'failed' ? 'failed-state' : ''}`;
     card.dataset.id = svc.id;
@@ -533,23 +614,29 @@ function renderCards() {
       <div class="card-top">
         <div class="checkbox"></div>
         <div class="card-name" title="${escapeHtml(svc.name)}">${escapeHtml(svc.name)}</div>
-        <button class="edit-btn" data-act="edit" data-id="${svc.id}" title="编辑此服务配置">✏️</button>
+        <button class="edit-btn" data-act="edit" data-id="${svc.id}" title="${isCmd ? '编辑此命令配置' : '编辑此服务配置'}">✏️</button>
         <span class="status-dot st-${st.status}" id="dot-${svc.id}"></span>
       </div>
       <div class="card-body">
         <div class="meta-row"><span class="k">命令</span><span class="v" title="${escapeHtml(svc.command)}">${escapeHtml(svc.command)}</span></div>
         <div class="meta-row"><span class="k">目录</span><span class="v" title="${escapeHtml(svc.cwd)}">${escapeHtml(svc.cwd)}</span></div>
         <div class="meta-row" style="gap:8px">
-          <span class="status-text st-${st.status}">${statusLabel(st)}</span>
+          <span class="status-text st-${st.status}">${statusLabel(st, isCmd)}</span>
           ${st.pid ? `<span style="font-family:var(--mono);font-size:11px;color:var(--text-faint)">PID ${st.pid}</span>` : ''}
-          ${svc.port ? `<span class="port-badge ${st.portLive ? 'live' : ''}" id="badge-${svc.id}" style="margin-left:auto">:${svc.port}${st.portLive ? ' 在线' : ''}</span>` : ''}
+          ${isCmd
+            ? '<span class="type-badge" style="margin-left:auto">⚡ 命令任务</span>'
+            : (svc.port ? `<span class="port-badge ${st.portLive ? 'live' : ''}" id="badge-${svc.id}" style="margin-left:auto">:${svc.port}${st.portLive ? ' 在线' : ''}</span>` : '')}
         </div>
       </div>
       <div class="card-foot">
-        <button class="btn btn-sm btn-primary" data-act="start" data-id="${svc.id}">▶ 启动</button>
-        <button class="btn btn-sm" data-act="stop" data-id="${svc.id}">⏹ 停止</button>
-        <button class="btn btn-sm" data-act="refresh" data-id="${svc.id}" title="刷新此服务状态（端口探活）">🔄</button>
-        <button class="btn btn-sm" data-act="log" data-id="${svc.id}" style="margin-left:auto">📜 日志</button>
+        ${isCmd
+          ? `<button class="btn btn-sm btn-primary" data-act="start" data-id="${svc.id}">▶ 执行</button>
+             <button class="btn btn-sm" data-act="refresh" data-id="${svc.id}" title="刷新执行状态">🔄</button>
+             <button class="btn btn-sm" data-act="log" data-id="${svc.id}" style="margin-left:auto">📜 日志</button>`
+          : `<button class="btn btn-sm btn-primary" data-act="start" data-id="${svc.id}">▶ 启动</button>
+             <button class="btn btn-sm" data-act="stop" data-id="${svc.id}">⏹ 停止</button>
+             <button class="btn btn-sm" data-act="refresh" data-id="${svc.id}" title="刷新此服务状态（端口探活）">🔄</button>
+             <button class="btn btn-sm" data-act="log" data-id="${svc.id}" style="margin-left:auto">📜 日志</button>`}
       </div>`;
     wrap.appendChild(card);
   }
@@ -557,14 +644,16 @@ function renderCards() {
 }
 
 /**
- * 状态文案（含启动中动画提示）
+ * 状态文案（含启动中动画提示；命令任务与服务的文案不同）
  * @param {Object} st 状态对象
+ * @param {boolean} isCmd 是否命令任务
  */
-function statusLabel(st) {
-  const map = {
-    idle: '未启动', checking: '检查端口中...', starting: '启动中...', running: '运行中',
-    already: '运行中（守护/外部）', stopping: '停止中...', stopped: '已停止', failed: '启动失败',
-  };
+function statusLabel(st, isCmd) {
+  const map = isCmd
+    ? { idle: '未执行', checking: '准备执行...', starting: '执行中...', running: '执行中',
+        already: '执行中', stopping: '停止中...', stopped: '已完成', failed: '执行失败' }
+    : { idle: '未启动', checking: '检查端口中...', starting: '启动中...', running: '运行中',
+        already: '运行中（守护/外部）', stopping: '停止中...', stopped: '已停止', failed: '启动失败' };
   return map[st.status] || st.status;
 }
 
@@ -582,13 +671,15 @@ function updateCheckInfo() {
 function updateCard(id) {
   const card = document.querySelector(`.card[data-id="${id}"]`);
   if (!card) return;
+  const svc = services.find((s) => s.id === id);
+  const isCmd = svc && (svc.type || 'service') === 'command';
   const st = statuses[id] || { status: 'idle' };
   card.className = `card ${checkedIds.has(id) ? 'checked' : ''} ${st.status === 'running' || st.status === 'already' ? 'running-state' : ''} ${st.status === 'failed' ? 'failed-state' : ''}`;
   const dot = card.querySelector('.status-dot');
   dot.className = `status-dot st-${st.status}`;
   const txt = card.querySelector('.status-text');
   txt.className = `status-text st-${st.status}`;
-  txt.textContent = statusLabel(st);
+  txt.textContent = statusLabel(st, isCmd);
   const pidEl = card.querySelector('[style*="PID"]');
   if (pidEl) pidEl.remove();
   if (st.pid) {
@@ -739,7 +830,9 @@ async function openModal(id) {
   const svc = services.find((s) => s.id === id);
   if (!svc) { toast('服务不存在（可能已被删除）', 'err'); return; }
   modalEditId = id;
-  $('#modal-title').textContent = `✏️ 编辑服务：${svc.name}`;
+  $('#modal-title').textContent = `✏️ 编辑配置：${svc.name}`;
+  setCSelectValue('cs-m-type', svc.type === 'command' ? 'command' : 'service'); // 会派发 change 自动同步字段显隐
+  toggleTypeFields('m', getCSelectValue('cs-m-type'));
   $('#m-name').value = svc.name;
   $('#m-cwd').value = svc.cwd;
   $('#m-command').value = svc.command;
@@ -786,7 +879,8 @@ $('#cards').addEventListener('click', (e) => {
         for (const s of list) statuses[s.id] = Object.assign(statuses[s.id] || {}, s);
         updateCard(id);
         const st = statuses[id] || {};
-        toast(`${name}：${statusLabel[st.status] || st.status}${st.portLive ? ' · 端口在线' : ''}`, st.portLive ? 'ok' : 'warn');
+        const isCmd = (services.find((x) => x.id === id) || {}).type === 'command';
+        toast(`${name}：${statusLabel(st, isCmd)}${!isCmd && st.portLive ? ' · 端口在线' : ''}`, st.portLive || (isCmd && st.status === 'stopped') ? 'ok' : 'warn');
       }).catch(() => toast('状态获取失败', 'err')).finally(() => btnEl.classList.remove('spin'));
     }
     return;
@@ -809,13 +903,26 @@ $('#btn-start-all').addEventListener('click', async () => {
 
 // 停止全部
 $('#btn-stop-all').addEventListener('click', async () => {
-  const ids = services.map((s) => s.id);
+  // 命令任务是一次性执行，不在停止范围内
+  const ids = services.filter((s) => (s.type || 'service') !== 'command').map((s) => s.id);
   for (const id of ids) { await api('/api/stop', { id }); }
   toast('停止指令已全部下发', 'ok');
 });
 
+// 编辑弹窗：类型切换时显隐端口/停止命令字段
+$('#cs-m-type').addEventListener('change', () => toggleTypeFields('m', getCSelectValue('cs-m-type')));
+
 // 刷新状态
-$('#btn-refresh').addEventListener('click', refreshStatus);
+$('#btn-refresh').addEventListener('click', () => refreshStatus());
+
+// 类型筛选 tab 切换：按类型过滤卡片
+$('#type-tabs').addEventListener('click', (e) => {
+  const tab = e.target.closest('.type-tab');
+  if (!tab) return;
+  typeFilter = tab.dataset.tf;
+  document.querySelectorAll('#type-tabs .type-tab').forEach((t) => t.classList.toggle('active', t === tab));
+  renderCards();
+});
 
 /* ================== 白天/黑夜主题切换 ================== */
 
@@ -894,8 +1001,25 @@ $('#btn-drawer-close').addEventListener('click', () => toggleDrawer(false));
 $('#btn-drawer-cancel').addEventListener('click', () => toggleDrawer(false));
 $('#drawer-mask').addEventListener('click', () => toggleDrawer(false));
 
+// 抽屉：类型切换时显隐端口/停止命令字段（命令任务无需这两项）
+$('#cs-f-type').addEventListener('change', () => toggleTypeFields('f', getCSelectValue('cs-f-type')));
+
+/**
+ * 按类型显隐表单的端口/停止命令字段组
+ * @param {string} p 表单前缀（f=抽屉新增 / m=弹窗编辑）
+ * @param {string} type 配置类型 service | command
+ */
+function toggleTypeFields(p, type) {
+  const isCmd = type === 'command';
+  const g1 = $(`#${p === 'f' ? 'fg' : 'mg'}-port`);
+  const g2 = $(`#${p === 'f' ? 'fg' : 'mg'}-stopcmd`);
+  if (g1) g1.style.display = isCmd ? 'none' : '';
+  if (g2) g2.style.display = isCmd ? 'none' : '';
+}
+
 // 抽屉：新增服务并立即保存到 config.json（单服务新增，不整体覆盖）
 $('#btn-add-service').addEventListener('click', async () => {
+  const type = getCSelectValue('cs-f-type') === 'command' ? 'command' : 'service';
   const name = $('#f-name').value.trim();
   const cwd = $('#f-cwd').value.trim();
   const command = $('#f-command').value.trim();
@@ -903,10 +1027,12 @@ $('#btn-add-service').addEventListener('click', async () => {
   const stopCommand = $('#f-stopcmd').value.trim();
   if (!name || !cwd || !command) { toast('名称、目录、命令为必填项', 'err'); return; }
   try { await reloadConfig(); } catch (e) { /* 用当前内存版本 */ }
-  const svc = { id: 'svc-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, cwd, command, port: port || null, stopCommand: stopCommand || null, checked: false };
+  const svc = { id: 'svc-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type, name, cwd, command, port: type === 'command' ? null : (port || null), stopCommand: type === 'command' ? null : (stopCommand || null), checked: false };
   const cfg = await api('/api/config/service', { rev: configRev, service: svc });
   adoptConfig(cfg);
   $('#f-name').value = $('#f-cwd').value = $('#f-command').value = $('#f-port').value = $('#f-stopcmd').value = '';
+  setCSelectValue('cs-f-type', 'service');
+  toggleTypeFields('f', 'service');
   toast(`「${name}」已添加并保存到 config.json`, 'ok');
 });
 
@@ -918,11 +1044,12 @@ $('#modal-mask').addEventListener('click', (e) => { if (e.target === e.currentTa
 $('#btn-save-service').addEventListener('click', async () => {
   const svc = services.find((s) => s.id === modalEditId);
   if (!svc) return;
+  const type = getCSelectValue('cs-m-type') === 'command' ? 'command' : 'service';
   const name = $('#m-name').value.trim();
   const cwd = $('#m-cwd').value.trim();
   const command = $('#m-command').value.trim();
   if (!name || !cwd || !command) { toast('名称、目录、命令为必填项', 'err'); return; }
-  const updated = { id: svc.id, name, cwd, command, port: parseInt($('#m-port').value, 10) || null, stopCommand: $('#m-stopcmd').value.trim() || null, checked: false };
+  const updated = { id: svc.id, type, name, cwd, command, port: type === 'command' ? null : (parseInt($('#m-port').value, 10) || null), stopCommand: type === 'command' ? null : ($('#m-stopcmd').value.trim() || null), checked: false };
   try {
     const cfg = await api('/api/config/service', { rev: configRev, service: updated });
     adoptConfig(cfg);
@@ -951,6 +1078,57 @@ $('#btn-del-service').addEventListener('click', async () => {
     toast('配置已被外部修改，已加载最新配置', 'warn');
   }
 });
+
+/* ================== 自定义下拉组件 ================== */
+
+/**
+ * 初始化自定义下拉：触发按钮开合、选项选择、点击外部关闭
+ * @param {string} id 组件根元素 id
+ */
+function initCSelect(id) {
+  const root = document.getElementById(id);
+  root.querySelector('.cselect-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('.cselect.open').forEach((el) => { if (el !== root) el.classList.remove('open'); });
+    root.classList.toggle('open');
+  });
+  root.querySelectorAll('.cselect-opt').forEach((opt) => {
+    opt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setCSelectValue(id, opt.dataset.value);
+      root.classList.remove('open');
+    });
+  });
+}
+
+/**
+ * 设置自定义下拉的值（同步 label、选中态，并派发 change 事件）
+ * @param {string} id 组件根元素 id
+ * @param {string} v 选项值
+ */
+function setCSelectValue(id, v) {
+  const root = document.getElementById(id);
+  root.dataset.value = v;
+  const opt = root.querySelector(`.cselect-opt[data-value="${v}"]`);
+  root.querySelector('.cselect-label').textContent = opt.textContent;
+  root.querySelectorAll('.cselect-opt').forEach((o) => o.classList.toggle('selected', o === opt));
+  root.dispatchEvent(new Event('change'));
+}
+
+/**
+ * 读取自定义下拉当前值
+ * @param {string} id 组件根元素 id
+ * @returns {string}
+ */
+function getCSelectValue(id) { return document.getElementById(id).dataset.value; }
+
+// 点击组件外部时关闭所有已展开的下拉
+document.addEventListener('click', () => {
+  document.querySelectorAll('.cselect.open').forEach((el) => el.classList.remove('open'));
+});
+
+initCSelect('cs-f-type');
+initCSelect('cs-m-type');
 
 /* ================== 页面初始化 ================== */
 

@@ -1,0 +1,55 @@
+[2026-12-11 18:25:48][system]    • 目录: D:\Tools\Bash\service-launcher
+[2026-12-11 18:25:48][system]    • 类型: 执行命令
+[2026-12-11 18:25:48][system] ⚙️ 新增服务配置「service-launcher git」:
+[2026-12-11 18:25:48][system]    • 名称: service-launcher git
+[2026-12-11 18:25:48][system]    • 启动命令: git status
+[2026-12-11 18:25:48][system]    • 端口: (空)
+[2026-12-11 18:25:48][system]    • 停止命令: (空)
+[2026-12-11 18:25:54][system] ⚡ 命令任务：无端口检测，直接执行...
+[2026-12-11 18:25:54][system] ▶ ────── 执行命令 ──────
+[2026-12-11 18:25:54][system] ▶ 已执行: git status  (PID: 8576)
+[2026-12-11 18:25:54][out] On branch master
+[2026-12-11 18:25:54][out]   (use "git add <file>..." to update what will be committed)
+[2026-12-11 18:25:54][out] Changes not staged for commit:
+[2026-12-11 18:25:54][out]   (use "git restore <file>..." to discard changes in working directory)
+[2026-12-11 18:25:54][out] 	modified:   config.json
+[2026-12-11 18:25:54][out] 	modified:   server.js
+[2026-12-11 18:25:54][out] 	modified:   public/index.html
+[2026-12-11 18:25:54][out]   (use "git add <file>..." to include in what will be committed)
+[2026-12-11 18:25:54][out] Untracked files:
+[2026-12-11 18:25:54][out] 	logs/svc-cmd-test.log
+[2026-12-11 18:25:54][out] 	logs/svc-mxiubm2qn9f.log
+[2026-12-11 18:25:54][out] no changes added to commit (use "git add" and/or "git commit -a")
+[2026-12-11 18:25:54][system] ■ 命令执行完成 (code 0, PID: 8576)
+[2026-12-11 18:26:49][system] ⚡ 命令任务：无端口检测，直接执行...
+[2026-12-11 18:26:49][system] ▶ ────── 执行命令 ──────
+[2026-12-11 18:26:49][system] ▶ 已执行: git status  (PID: 29456)
+[2026-12-11 18:26:49][out] Changes not staged for commit:
+[2026-12-11 18:26:49][out]   (use "git add <file>..." to update what will be committed)
+[2026-12-11 18:26:49][out]   (use "git restore <file>..." to discard changes in working directory)
+[2026-12-11 18:26:49][out] 	modified:   config.json
+[2026-12-11 18:26:49][out] 	modified:   public/index.html
+[2026-12-11 18:26:49][out] 	modified:   server.js
+[2026-12-11 18:26:49][out] Untracked files:
+[2026-12-11 18:26:49][out] On branch master
+[2026-12-11 18:26:49][out]   (use "git add <file>..." to include in what will be committed)
+[2026-12-11 18:26:49][out] 	logs/svc-cmd-test.log
+[2026-12-11 18:26:49][out] 	logs/svc-mxiubm2qn9f.log
+[2026-12-11 18:26:49][out] no changes added to commit (use "git add" and/or "git commit -a")
+[2026-12-11 18:26:49][system] ■ 命令执行完成 (code 0, PID: 29456)
+[2026-12-11 18:30:40][system] ⚡ 命令任务：无端口检测，直接执行...
+[2026-12-11 18:30:40][system] ▶ ────── 执行命令 ──────
+[2026-12-11 18:30:40][system] ▶ 已执行: git status  (PID: 25312)
+[2026-12-11 18:30:40][out] On branch master
+[2026-12-11 18:30:40][out] Changes not staged for commit:
+[2026-12-11 18:30:40][out]   (use "git add <file>..." to update what will be committed)
+[2026-12-11 18:30:40][out]   (use "git restore <file>..." to discard changes in working directory)
+[2026-12-11 18:30:40][out] 	modified:   config.json
+[2026-12-11 18:30:40][out] 	modified:   public/index.html
+[2026-12-11 18:30:40][out] 	modified:   server.js
+[2026-12-11 18:30:40][out]   (use "git add <file>..." to include in what will be committed)
+[2026-12-11 18:30:40][out] Untracked files:
+[2026-12-11 18:30:40][out] 	logs/svc-cmd-test.log
+[2026-12-11 18:30:40][out] no changes added to commit (use "git add" and/or "git commit -a")
+[2026-12-11 18:30:40][out] 	logs/svc-mxiubm2qn9f.log
+[2026-12-11 18:30:40][system] ■ 命令执行完成 (code 0, PID: 25312)
