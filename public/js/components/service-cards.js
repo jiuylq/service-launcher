@@ -63,14 +63,17 @@ export function createServiceCards(container, { onAction }) {
       badge = `<span class="port-badge ${status.portLive ? 'live' : ''}">:${escapeHtml(svc.port)}${status.portLive ? ' 在线' : ''}</span>`;
     }
 
-    const actions = isCommand
+    const schedule = svc.order > 0 || svc.delay > 0
+      ? `<div class="meta-row"><span class="k">启动</span><span class="run-meta">${[svc.order > 0 ? `顺序 ${svc.order}` : '', svc.delay > 0 ? `延迟 ${svc.delay} 秒` : ''].filter(Boolean).join(' · ')}</span></div>`
+      : '';
+
+    const primary = isCommand
       ? `<button class="btn btn-sm btn-primary" data-act="start" data-id="${escapeHtml(svc.id)}">▶ 执行</button>`
-        + `<button class="btn btn-sm" data-act="refresh" data-id="${escapeHtml(svc.id)}" title="刷新执行状态">🔄</button>`
-        + `<button class="btn btn-sm log-btn" data-act="log" data-id="${escapeHtml(svc.id)}">📜 日志</button>`
       : `<button class="btn btn-sm btn-primary" data-act="start" data-id="${escapeHtml(svc.id)}">▶ 启动</button>`
         + `<button class="btn btn-sm" data-act="stop" data-id="${escapeHtml(svc.id)}">⏹ 停止</button>`
-        + `<button class="btn btn-sm" data-act="refresh" data-id="${escapeHtml(svc.id)}" title="刷新此服务状态（端口探活）">🔄</button>`
-        + `<button class="btn btn-sm log-btn" data-act="log" data-id="${escapeHtml(svc.id)}">📜 日志</button>`;
+        + `<button class="btn btn-sm" data-act="restart" data-id="${escapeHtml(svc.id)}" title="停止后重新启动该服务">🔁 重启</button>`;
+    const tools = `<button class="btn btn-sm" data-act="refresh" data-id="${escapeHtml(svc.id)}" title="刷新此服务状态（端口探活）">🔄</button>`
+      + `<button class="btn btn-sm" data-act="log" data-id="${escapeHtml(svc.id)}">📜 日志</button>`;
 
     return `
       <div class="card-top">
@@ -82,11 +85,15 @@ export function createServiceCards(container, { onAction }) {
       <div class="card-body">
         <div class="meta-row"><span class="k">命令</span><span class="v" title="${escapeHtml(svc.command)}">${escapeHtml(svc.command)}</span></div>
         <div class="meta-row"><span class="k">目录</span><span class="v" title="${escapeHtml(svc.cwd)}">${escapeHtml(svc.cwd)}</span></div>
+        ${schedule}
         <div class="meta-row status-row">
           <span class="status-text st-${status.status}">${statusLabel(status.status, isCommand)}</span>${pid}${badge}
         </div>
       </div>
-      <div class="card-foot">${actions}</div>`;
+      <div class="card-foot">
+        <div class="card-actions">${primary}</div>
+        <div class="card-tools">${tools}</div>
+      </div>`;
   }
 
   /** 把服务配置与状态绘制到卡片元素上（内容未变化时跳过，保留悬停/旋转等交互状态） */

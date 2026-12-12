@@ -37,7 +37,10 @@ export function createOverlay(mask, panel, { onClose } = {}) {
   };
 
   instances.push(overlay);
-  mask.addEventListener('click', () => overlay.close());
+  // 只有直接点击遮罩空白处才关闭：编辑弹窗的面板嵌在遮罩内部，面板上的点击会冒泡到遮罩，不能当作点击遮罩
+  mask.addEventListener('click', (event) => {
+    if (event.target === mask) overlay.close();
+  });
   for (const button of $$('[data-close]', panel)) {
     button.addEventListener('click', () => overlay.close());
   }

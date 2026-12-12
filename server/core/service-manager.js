@@ -6,11 +6,16 @@ const { LineSplitter } = require('../utils/line-splitter');
 const { runHidden, killTree } = require('../utils/windows');
 const { checkPort, findPidsByPort } = require('./port-probe');
 
-/** 进程退出后状态仍可能被端口探活纠正的几种状态 */
 const PORT_CAN_REVIVE = [STATUS.IDLE, STATUS.STOPPED, STATUS.FAILED];
+/** 批量启动时视为「已有结论」的状态：已就绪、已在运行、已结束、失败 */
+const SETTLED_STATES = new Set([STATUS.RUNNING, STATUS.ALREADY, STATUS.STOPPED, STATUS.FAILED]);
+/** 视为「正在运行」的状态 */
+const ACTIVE_STATES = new Set([STATUS.CHECKING, STATUS.STARTING, STATUS.RUNNING, STATUS.ALREADY, STATUS.STOPPING]);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * 服务管理器：负责服务的启动、停止、就绪确认与状态维护
+ * 服务管理器：负责服务的启动、停止、重启、批量编排与状态维护
  * @param {Object} deps
  * @param {import('./config-store')} deps.configStore 配置存储
  * @param {import('./log-store').LogStore} deps.logStore 日志存储
@@ -19,10 +24,12 @@ const PORT_CAN_REVIVE = [STATUS.IDLE, STATUS.STOPPED, STATUS.FAILED];
 function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
   /** @type {Map<string, {status: string, pid: number|null}>} 服务状态 */
   const statuses = new Map();
-  /** @type {Map<string, {proc: import('child_process').ChildProcess, pid: number, pollTimer: object|null, readyTimer: object|null, pollCount: number}>} 本工具持有的进程 */
-  const runners = new Map();
+  /** @type {Map<string, {proc: import('child_process').ChildProcess, pid: number, pollTimer: object|null, readyTimer: object|null, pollCount: number, splitter: Object}} */
+  const runners = new Map(); // 本工具持有的进程
   /** 正在执行启动流程的服务 id（启动流程中有异步等待，用于防止并发重复启动） */
   const starting = new Set();
+  /** 停止后的复查定时器：服务被重新启动时需要取消，避免旧的复查干扰新一轮运行 */
+  const stopTimers = new Map();
 
   const systemLog = (id, line) => logStore.append(id, 'system', line);
   const findService = (id) => configStore.get().services.find((s) => s.id === id) || null;
@@ -36,6 +43,13 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
   function setStatus(id, status, pid = null) {
     statuses.set(id, { status, pid });
     bus.broadcast({ type: 'status', id, status, pid });
+  }
+
+  /** 取消指定服务尚未执行的停止复查 */
+  function clearStopTimers(id) {
+    const timer = stopTimers.get(id);
+    if (timer) clearTimeout(timer);
+    stopTimers.delete(id);
   }
 
   /**
@@ -134,9 +148,10 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
   /**
    * 启动单个服务：先端口探活（已运行则跳过），再拉起进程并轮询端口确认就绪
    * @param {string} id 服务 id
+   * @param {{keepLog?: boolean}} [options] keepLog：保留内存中的历史日志（重启时使用，便于看到完整的停止 → 启动过程）
    * @returns {Promise<{ok: boolean, code?: string, status?: string}>} 启动结果
    */
-  async function start(id) {
+  async function start(id, { keepLog = false } = {}) {
     const svc = findService(id);
     if (!svc) return { ok: false, code: 'not_found' };
     const isCmd = svc.type === TYPE_COMMAND;
@@ -146,6 +161,7 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
       const current = statuses.get(id);
       return { ok: true, code: 'already_started', status: current ? current.status : STATUS.RUNNING };
     }
+    clearStopTimers(id); // 之前发起的停止复查不再需要
 
     starting.add(id);
     try {
@@ -156,7 +172,7 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
         const alive = await checkPort(svc.port, timing.PORT_PROBE_TIMEOUT);
         if (alive) {
           setStatus(id, STATUS.ALREADY);
-          systemLog(id, `⛔ 端口 ${svc.port} 已被占用，检测到服务已在运行，跳过启动（如需重启请先停止）`);
+          systemLog(id, `⛔ 端口 ${svc.port} 已被占用，检测到服务已在运行，跳过启动（如需重启请使用「重启」）`);
           return { ok: true, code: 'port_in_use', status: STATUS.ALREADY };
         }
         systemLog(id, `✔ 端口 ${svc.port} 空闲，开始启动...`);
@@ -167,7 +183,7 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
       }
 
       // 2) 拉起进程；新一轮启动时清空内存日志（页面只显示本轮日志，文件日志继续追加历史）
-      logStore.reset(id);
+      if (!keepLog) logStore.reset(id);
       systemLog(id, `▶ ────── ${isCmd ? '执行命令' : '新一轮服务启动'} ──────`);
       setStatus(id, STATUS.STARTING);
       const proc = runHidden(svc.command, svc.cwd);
@@ -207,6 +223,126 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
   }
 
   /**
+   * 等待服务进入「已有结论」的状态（就绪 / 已在运行 / 已结束 / 失败）
+   * @param {string} id 服务 id
+   * @param {number} timeout 最长等待时间
+   * @returns {Promise<string|null>} 最终状态；超时返回 null
+   */
+  async function waitUntilSettled(id, timeout) {
+    const deadline = Date.now() + timeout;
+    for (;;) {
+      const current = statuses.get(id);
+      if (current && SETTLED_STATES.has(current.status)) return current.status;
+      if (Date.now() >= deadline) return null;
+      await sleep(timing.BATCH_POLL_INTERVAL);
+    }
+  }
+
+  /**
+   * 等待服务真正停止：进程已退出且（未配端口或）端口已释放
+   * @param {string} id 服务 id
+   * @param {number} timeout 最长等待时间
+   * @returns {Promise<boolean>} 是否已停止
+   */
+  async function waitUntilStopped(id, timeout) {
+    const svc = findService(id);
+    const deadline = Date.now() + timeout;
+    for (;;) {
+      const portReleased = !svc || !svc.port || !(await checkPort(svc.port, timing.PORT_PROBE_TIMEOUT));
+      if (!runners.has(id) && portReleased) return true;
+      if (Date.now() >= deadline) return false;
+      await sleep(timing.RESTART_POLL_INTERVAL);
+    }
+  }
+
+  /**
+   * 重启服务：停止（外部运行的服务同样会先停止）→ 等待端口释放 → 重新启动
+   * 服务未在运行时直接启动
+   * @param {string} id 服务 id
+   * @returns {Promise<{ok: boolean, code?: string, status?: string}>}
+   */
+  async function restart(id) {
+    const svc = findService(id);
+    if (!svc) return { ok: false, code: 'not_found' };
+    if (svc.type === TYPE_COMMAND) {
+      systemLog(id, 'ℹ️ 命令任务是一次性执行，无需重启，可直接再次执行');
+      return { ok: false, code: 'is_command' };
+    }
+
+    const current = statuses.get(id);
+    const running = runners.has(id)
+      || (current ? ACTIVE_STATES.has(current.status) : false)
+      || (svc.port ? await checkPort(svc.port, timing.PORT_PROBE_TIMEOUT) : false);
+
+    if (running) {
+      systemLog(id, '🔁 正在重启：先停止服务...');
+      await stop(id);
+      if (!(await waitUntilStopped(id, timing.RESTART_STOP_TIMEOUT))) {
+        systemLog(id, '❌ 重启中止：服务未能及时停止（端口仍被占用），请检查日志');
+        return { ok: false, code: 'stop_failed' };
+      }
+    } else {
+      systemLog(id, '🔁 服务未在运行，直接启动');
+    }
+
+    const result = await start(id, { keepLog: true });
+    return result;
+  }
+
+  /**
+   * 按配置的启动顺序与启动延迟批量启动：
+   * - 按 order 从小到大分组，组内并行启动，上一组全部就绪（或超时）后再启动下一组
+   * - 每个服务启动前先等待各自的 delay 秒
+   * @param {string[]} ids 待启动的服务 id（已去重、已校验）
+   * @param {(progress: {done: number, total: number, text: string, finished?: boolean}) => void} report 进度回调
+   * @returns {Promise<Array<{id: string, ok: boolean, status: string|null}>>}
+   */
+  async function startBatch(ids, report = () => {}) {
+    const services = configStore.get().services;
+    const queue = ids
+      .map((id, index) => ({ svc: services.find((item) => item.id === id), index }))
+      .filter((item) => item.svc)
+      .sort((a, b) => a.svc.order - b.svc.order || a.index - b.index); // 顺序相同时保持配置中的先后
+    const total = queue.length;
+    const results = [];
+    let done = 0;
+    report({ done, total, text: `开始启动 ${total} 个服务...` });
+
+    let cursor = 0;
+    while (cursor < queue.length) {
+      const order = queue[cursor].svc.order;
+      const group = [];
+      while (cursor < queue.length && queue[cursor].svc.order === order) group.push(queue[cursor++].svc);
+
+      // 组内并行：各自等待启动延迟后启动
+      const started = await Promise.all(group.map(async (svc) => {
+        if (svc.delay > 0) {
+          systemLog(svc.id, `⏳ 按配置延迟 ${svc.delay} 秒后启动...`);
+          await sleep(svc.delay * 1000);
+        }
+        const result = await start(svc.id);
+        results.push({ id: svc.id, ok: result.ok, status: result.status || null });
+        return result.code === 'started' ? svc : null;
+      }));
+      done += group.length;
+      report({ done, total, text: `已启动 ${done}/${total}，等待服务就绪...` });
+
+      // 等待本组服务就绪后再启动下一组，保证有依赖关系的服务按顺序启动
+      const waiting = started.filter(Boolean);
+      if (waiting.length) {
+        const states = await Promise.all(waiting.map((svc) => waitUntilSettled(svc.id, timing.BATCH_READY_TIMEOUT)));
+        waiting.forEach((svc, index) => {
+          if (!states[index]) systemLog(svc.id, `⚠️ 等待就绪超时（${Math.round(timing.BATCH_READY_TIMEOUT / 1000)} 秒），继续启动后续服务`);
+        });
+      }
+      report({ done, total, text: `已完成 ${done}/${total}` });
+    }
+
+    report({ done, total, text: `全部启动流程结束 (${done}/${total})`, finished: true });
+    return results;
+  }
+
+  /**
    * 按端口查找监听进程并强制结束（停止兜底方案）
    * @param {string} id 服务 id（用于日志）
    * @param {Object} svc 服务配置
@@ -230,6 +366,7 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
    * @param {Object} svc 停止时的服务配置
    */
   async function verifyStopped(id, svc) {
+    stopTimers.delete(id);
     if (runners.has(id)) return; // 停止后又被重新启动，不能再按旧配置处理
     if (!svc.port) { // 未配端口：无法探活，直接置为已停止
       setStatus(id, STATUS.STOPPED);
@@ -242,12 +379,14 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
       return;
     }
     await killByPort(id, svc);
-    setTimeout(async () => {
+    const recheck = setTimeout(async () => {
+      stopTimers.delete(id);
       if (runners.has(id)) return;
       const still = await checkPort(svc.port, timing.PORT_PROBE_TIMEOUT);
       setStatus(id, still ? STATUS.ALREADY : STATUS.STOPPED);
       systemLog(id, still ? `⚠️ 端口 ${svc.port} 仍被占用，请手动检查进程` : `■ 端口 ${svc.port} 已释放，服务已停止`);
     }, timing.KILL_RECHECK_DELAY);
+    stopTimers.set(id, recheck);
   }
 
   /**
@@ -267,6 +406,7 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
       return { ok: false, code: 'is_command' };
     }
 
+    clearStopTimers(id);
     const runner = runners.get(id);
     setStatus(id, STATUS.STOPPING);
     if (runner) {
@@ -280,7 +420,8 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
       await killByPort(id, svc);
     }
 
-    setTimeout(() => verifyStopped(id, svc), timing.STOP_VERIFY_DELAY);
+    const verify = setTimeout(() => verifyStopped(id, svc), timing.STOP_VERIFY_DELAY);
+    stopTimers.set(id, verify);
     return { ok: true, code: 'stopping' };
   }
 
@@ -311,12 +452,13 @@ function createServiceManager({ configStore, logStore, bus, timing = TIMING }) {
 
   /** 启动周期性对账任务 */
   function startReconcile() {
-    const timer = setInterval(() => reconcile().catch((err) => console.error('[reconcile]', err.message)), timing.RECONCILE_INTERVAL);
+    const run = () => reconcile().catch((err) => console.error('[reconcile]', err.message));
+    const timer = setInterval(run, timing.RECONCILE_INTERVAL);
     if (timer.unref) timer.unref();
-    setTimeout(() => reconcile().catch((err) => console.error('[reconcile]', err.message)), timing.READY_POLL_DELAY);
+    setTimeout(run, timing.READY_POLL_DELAY);
   }
 
-  return { start, stop, getStatus, getStatuses, snapshot, reconcile, startReconcile, forget };
+  return { start, stop, restart, startBatch, getStatus, getStatuses, snapshot, reconcile, startReconcile, forget };
 }
 
 module.exports = { createServiceManager };

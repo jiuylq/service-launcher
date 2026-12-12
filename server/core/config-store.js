@@ -1,13 +1,26 @@
 'use strict';
 
 const fs = require('fs');
-const { CONFIG_PATH } = require('../config/constants');
+const path = require('path');
+const { CONFIG_PATH, LIMITS } = require('../config/constants');
 const { ApiError } = require('../utils/errors.js');
 
 const TYPE_SERVICE = 'service';
 const TYPE_COMMAND = 'command';
 const SERVICE_TYPES = [TYPE_SERVICE, TYPE_COMMAND];
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** Windows 文件名禁用字符（路径分隔符等） */
+const FILE_NAME_UNSAFE_RE = /[\\/:*?"<>|]/;
+/** 文件名不能以点开头或结尾（否则资源管理器无法正常显示和打开）；首尾空白已在读取时去掉 */
+const FILE_NAME_EDGE_RE = /^\.|\.$/;
+
+/**
+ * 日志文件名是否合法：只是一个文件名，不带路径
+ * @param {string} name 文件名
+ */
+function isValidLogFileName(name) {
+  return !FILE_NAME_UNSAFE_RE.test(name) && !FILE_NAME_EDGE_RE.test(name);
+}
 const TMP_SUFFIX = '.tmp';
 
 let cache = { key: null, cfg: null };
@@ -25,6 +38,29 @@ function fileKey() {
 /** 取出字符串字段并去掉首尾空白 */
 function text(value) {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+/**
+ * 解析整数配置项：缺省时返回默认值，超出范围则报错
+ * @param {*} value 原始值
+ * @param {number|null} fallback 缺省值
+ * @param {number} min 最小值
+ * @param {number} max 最大值
+ * @param {string} label 字段中文名（用于错误提示）
+ * @returns {number|null}
+ */
+function toInteger(value, fallback, min, max, label) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < min || num > max) {
+    throw ApiError.badRequest(`${label}必须是 ${min}-${max} 的整数`);
+  }
+  return num;
+}
+
+/** 规范化访问令牌配置：未配置或为空字符串表示不启用 */
+function normalizeAuth(raw) {
+  return { token: raw && typeof raw.token === 'string' ? raw.token.trim() : '' };
 }
 
 /**
@@ -50,25 +86,37 @@ function normalizeService(input) {
   const command = text(input.command);
   if (!name || !cwd || !command) throw ApiError.badRequest('配置不完整：id/name/cwd/command 必填');
 
-  let port = null;
-  if (input.port !== undefined && input.port !== null && input.port !== '') {
-    port = Number(input.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw ApiError.badRequest('端口必须是 1-65535 的整数');
+  const port = toInteger(input.port, null, LIMITS.PORT_MIN, LIMITS.PORT_MAX, '端口');
+  const order = toInteger(input.order, 0, 0, LIMITS.ORDER_MAX, '启动顺序');
+  const delay = toInteger(input.delay, 0, 0, LIMITS.DELAY_MAX_SECONDS, '启动延迟');
+
+  // 日志目录必须是绝对路径：相对路径会随管理页面的启动位置变化，容易写错位置
+  const logDir = text(input.logDir);
+  if (logDir && !path.isAbsolute(logDir)) throw ApiError.badRequest('日志目录必须是绝对路径，如 D:\\Logs\\my-service');
+
+  // 日志文件名只是一个文件名，不能带路径，否则会与日志目录的设置相互冲突
+  const logFile = text(input.logFile);
+  if (logFile && !isValidLogFileName(logFile)) {
+    throw ApiError.badRequest('日志文件名只能是文件名：不能包含路径或特殊字符 \\ / : * ? " < > |，也不能以点开头或结尾');
   }
 
-  // 命令任务一次性执行，没有端口与停止命令的概念
   return {
     id,
     type,
     name,
     cwd,
     command,
+    // 命令任务一次性执行，没有端口与停止命令的概念
     port: type === TYPE_COMMAND ? null : port,
     stopCommand: type === TYPE_COMMAND ? null : text(input.stopCommand) || null,
+    order,
+    delay,
+    logDir: logDir || null,
+    logFile: logFile || null,
   };
 }
 
-/** 规范化整份配置；无法识别的条目跳过并告警，不影响其余服务 */
+/** 规范化整份配置；无法识别的服务条目跳过并告警，不影响其余服务。其余顶层字段原样保留 */
 function normalizeConfig(raw) {
   const cfg = raw && typeof raw === 'object' ? raw : {};
   const services = [];
@@ -79,7 +127,12 @@ function normalizeConfig(raw) {
       console.warn(`[config] 已忽略非法服务配置: ${e.message}`);
     }
   }
-  return { services, rev: Number.isInteger(cfg.rev) ? cfg.rev : 1 };
+  return {
+    ...cfg,
+    services,
+    rev: Number.isInteger(cfg.rev) ? cfg.rev : 1,
+    auth: normalizeAuth(cfg.auth),
+  };
 }
 
 /** 绕过缓存从磁盘读取；文件不存在时返回空配置，内容损坏时抛错（绝不用空配置覆盖） */
@@ -88,15 +141,15 @@ function readFresh() {
   try {
     raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
   } catch (e) {
-    if (e.code === 'ENOENT') return { services: [], rev: 1 };
+    if (e.code === 'ENOENT') return { services: [], rev: 1, auth: { token: '' } };
     throw new Error(`config.json 读取失败: ${e.message}`);
   }
   return normalizeConfig(raw);
 }
 
 /**
- * 读取配置（带文件指纹缓存：文件未被修改时不会重复读盘解析）
- * @returns {{rev: number, services: Array}} 注意：返回的是缓存对象，调用方不得修改
+ * 读取完整配置（含访问令牌），仅供后端内部使用
+ * @returns {{rev: number, services: Array, auth: {token: string}}} 注意：返回的是缓存对象，调用方不得修改
  */
 function get() {
   const key = fileKey();
@@ -104,6 +157,12 @@ function get() {
   const cfg = readFresh();
   cache = { key, cfg };
   return cfg;
+}
+
+/** @returns {Object} 可返回给页面的配置（不包含访问令牌） */
+function getPublic() {
+  const { auth, ...rest } = get();
+  return rest;
 }
 
 /** 让缓存失效（下次 get 重新读盘） */
@@ -120,7 +179,7 @@ function writeAtomic(cfg) {
 
 /**
  * 修改配置：始终基于磁盘最新内容，修改完成后版本号 +1 并原子写入
- * @param {(draft: {rev: number, services: Array}) => any} mutator 同步执行的修改函数，返回值原样透出
+ * @param {(draft: Object) => any} mutator 同步执行的修改函数，返回值原样透出
  * @returns {{cfg: Object, result: any}} 保存后的配置与修改函数的返回值
  */
 function update(mutator) {
@@ -150,6 +209,7 @@ module.exports = {
   TYPE_COMMAND,
   normalizeService,
   get,
+  getPublic,
   invalidate,
   update,
   assertRevision,

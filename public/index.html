@@ -59,6 +59,7 @@
       <div class="term-tabs-static"></div>
       <div class="term-tabs"></div>
       <span class="term-dir"></span>
+      <button class="btn btn-sm term-open-dir" title="在资源管理器中打开当前日志所在的文件夹">📂 目录</button>
       <button class="btn btn-sm term-copy" title="复制当前日志">📋 复制</button>
       <button class="btn btn-sm term-clear">🗑 清空</button>
     </div>
@@ -90,6 +91,12 @@
       <div class="form-group"><label>启动命令 *</label><input data-field="command" placeholder="如: node index.js / pnpm run dev"></div>
       <div class="form-group" data-field-group="port"><label>监听端口（选填，用于启动前检查与就绪判断）</label><input data-field="port" placeholder="如: 5666" type="number"></div>
       <div class="form-group" data-field-group="stopCommand"><label>停止命令（选填，如 npx -y whistle stop / nginx.exe -s stop）</label><input data-field="stopCommand" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
+      <div class="form-row">
+        <div class="form-group"><label>启动顺序（越小越先，相同则同时启动）</label><input data-field="order" type="number" min="0" max="9999" placeholder="0"></div>
+        <div class="form-group"><label>启动延迟（秒）</label><input data-field="delay" type="number" min="0" max="3600" placeholder="0"></div>
+      </div>
+      <div class="form-group"><label>日志目录（选填，须为绝对路径）</label><input data-field="logDir" placeholder="留空则使用全局日志目录，如: D:\Logs\my-service"></div>
+      <div class="form-group"><label>日志文件名（选填）</label><input data-field="logFile" placeholder="留空则使用 服务id.log；可填 my-service 或 my-service.log"></div>
     </div>
   </div>
   <div class="drawer-foot">
@@ -122,11 +129,37 @@
         <div class="form-group"><label>启动命令 *</label><input data-field="command"></div>
         <div class="form-group" data-field-group="port"><label>监听端口（选填）</label><input data-field="port" type="number"></div>
         <div class="form-group" data-field-group="stopCommand"><label>停止命令（选填，留空走默认停止策略）</label><input data-field="stopCommand" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
+      <div class="form-row">
+        <div class="form-group"><label>启动顺序（越小越先，相同则同时启动）</label><input data-field="order" type="number" min="0" max="9999" placeholder="0"></div>
+        <div class="form-group"><label>启动延迟（秒）</label><input data-field="delay" type="number" min="0" max="3600" placeholder="0"></div>
+      </div>
+      <div class="form-group"><label>日志目录（选填，须为绝对路径）</label><input data-field="logDir" placeholder="留空则使用全局日志目录"></div>
+      <div class="form-group"><label>日志文件名（选填）</label><input data-field="logFile" placeholder="留空则使用 服务id.log"></div>
       </div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-danger" id="btn-del-service">🗑 删除服务</button>
       <button class="btn btn-primary" id="btn-save-service">💾 保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 访问令牌登录弹窗（仅启用了访问令牌且当前设备需要令牌时出现） -->
+<div class="modal-mask" id="login-mask">
+  <div class="modal login-modal">
+    <div class="modal-head"><h2>🔑 需要访问令牌</h2></div>
+    <div class="modal-body">
+      <p class="login-tip">管理页面已启用访问令牌。请输入 config.json 中 <code>auth.token</code> 配置的值。</p>
+      <div class="form-group pwd-wrap"><input id="login-token" type="password" placeholder="访问令牌" autocomplete="off">
+        <button class="pwd-toggle" id="login-toggle" type="button" title="显示输入内容" aria-label="显示输入内容">
+          <svg class="eye eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          <svg class="eye eye-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+        </button>
+      </div>
+      <div class="login-error" id="login-error"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" id="btn-login">进入</button>
     </div>
   </div>
 </div>

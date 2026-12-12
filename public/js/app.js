@@ -9,8 +9,10 @@ import { createServiceCards, statusLabel } from './components/service-cards.js';
 import { createLogPanel } from './components/log-panel.js';
 import { createServiceForm } from './components/service-form.js';
 import { createOverlay } from './components/overlay.js';
+import { createLoginDialog } from './components/login-dialog.js';
+import { createSession } from './core/session.js';
 
-const STATUS_REFRESH_DELAY = { start: 4500, stop: 5000 }; // 启停后延迟做一次完整端口探活，校准端口徽标
+const STATUS_REFRESH_DELAY = { start: 4500, stop: 5000, restart: 5000 }; // 启停后延迟做一次完整端口探活，校准端口徽标
 
 /**
  * 页面控制器：持有页面状态，负责与后端交互，并把状态变化驱动到各个组件
@@ -28,6 +30,11 @@ async function bootstrap() {
   const addDrawer = createOverlay($('#drawer-mask'), $('#drawer'));
   const editModal = createOverlay($('#modal-mask'), $('#modal'), { onClose: () => { editingId = null; } });
   const cards = createServiceCards($('#cards'), { onAction: handleCardAction });
+
+  // 访问令牌登录弹窗；登录态由后端下发的 Cookie 维护，页面本身不保存令牌
+  const login = createLoginDialog($('#login-mask'));
+  const session = createSession(login);
+  let sessionCheck = null; // 进行中的登录态检查，避免 SSE 连续出错时重复弹窗
 
   /** 页面状态：服务配置 / 实时状态 / 勾选项 / 类型筛选 */
   const store = createStore({ services: [], statuses: {}, checkedIds: new Set(), typeFilter: 'all' });
@@ -120,6 +127,29 @@ async function bootstrap() {
     refreshStatus(true);
   }
 
+  async function handleRestart(id) {
+    try {
+      const result = await apiPost('/api/restart', { id });
+      if (result.code === 'stop_failed') toast.warn('服务未能及时停止，已中止重启，请查看日志');
+      else toast.ok('重启指令已下发');
+    } catch (err) {
+      toast.err(err instanceof ApiError ? err.message : '重启失败');
+      return;
+    }
+    await sleep(STATUS_REFRESH_DELAY.restart);
+    refreshStatus(true);
+  }
+
+  /** 在资源管理器中打开日志所在文件夹；id 为空时打开全局日志目录 */
+  async function openLogFolder(id) {
+    try {
+      const result = await apiPost('/api/logs/open-folder', { id });
+      toast.ok(`已打开日志目录：${result.dir}`);
+    } catch (err) {
+      reportFailure(err, '打开日志目录失败');
+    }
+  }
+
   /** 刷新单个服务的状态（端口探活） */
   async function handleRefresh(id, button) {
     const svc = store.get().services.find((item) => item.id === id);
@@ -180,6 +210,7 @@ async function bootstrap() {
     switch (action) {
       case 'start': handleStart(id); break;
       case 'stop': handleStop(id); break;
+      case 'restart': handleRestart(id); break;
       case 'refresh': handleRefresh(id, button); break;
       case 'log': logPanel.activate(id); break;
       case 'edit': openEditor(id); break;
@@ -230,7 +261,9 @@ async function bootstrap() {
       if (reconnected) refreshStatus(true); // 断线重连后补一次状态，弥补断线期间的变更
     },
     onError() {
-      // 自动重连由浏览器处理
+      // 浏览器会自动重连；若连接被拒绝（如登录失效），检查登录态并按需重新弹出登录框
+      if (login.isOpen() || sessionCheck) return;
+      sessionCheck = session.relogin().finally(() => { sessionCheck = null; });
     },
   });
 
@@ -238,7 +271,9 @@ async function bootstrap() {
   initTheme($('#btn-theme'));
   $('#btn-refresh').addEventListener('click', (event) => refreshStatus(false, event.currentTarget));
   $('#btn-config').addEventListener('click', () => addDrawer.open());
+  login.bindEvents();
   logPanel.bindActions($('.term-copy'), $('.term-clear'));
+  logPanel.bindFolderButton($('.term-open-dir'), openLogFolder);
   logPanel.bindTabWheel();
   logPanel.bindResize($('.term-resize'));
 
@@ -327,11 +362,14 @@ async function bootstrap() {
   });
 
   /* ---------- 初始化 ---------- */
+  await session.ensure(); // 启用了访问令牌且当前设备需要登录时，先完成登录
   const [cfg, logsById] = await Promise.all([apiGet('/api/config'), apiGet('/api/logs')]);
   adoptConfig(cfg);
   logPanel.load(logsById);
   await refreshStatus(true);
-  apiGet('/api/meta').then((meta) => logPanel.setMeta(meta)).catch(() => {});
+  apiGet('/api/meta')
+    .then((meta) => logPanel.setMeta(meta))
+    .catch(() => {});
 }
 
 /** 生成服务 id：时间戳 + 随机串，保证唯一 */

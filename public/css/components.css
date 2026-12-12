@@ -57,8 +57,10 @@ body.light .card:hover { box-shadow: 0 10px 30px rgba(13, 22, 40, 0.12); }
 .meta-row .k { color: var(--text-faint); flex-shrink: 0; }
 .meta-row .v { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
 .status-row { gap: 8px; }
-.card-foot { display: flex; align-items: center; gap: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.08); padding-top: 12px; }
-.log-btn { margin-left: auto; }
+.card-foot { display: flex; align-items: center; gap: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.08); padding-top: 12px; flex-wrap: wrap; row-gap: 8px; }
+.card-actions, .card-tools { display: flex; align-items: center; gap: 8px; }
+.card-tools { margin-left: auto; } /* 主操作在左，刷新 / 日志靠右；宽度不足时整组换到下一行 */
+.run-meta { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
 .pid-text { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
 
 /* 卡片编辑按钮 */
@@ -148,9 +150,32 @@ body.light .modal { background: #ffffff; }
 .modal-head h2 { font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal-body { padding: 18px 22px; }
 
+/* 访问令牌登录弹窗 */
+.login-modal { width: 400px; }
+.login-tip { font-size: 13px; color: var(--text-dim); line-height: 1.7; margin-bottom: 14px; }
+.login-tip code { font-family: var(--mono); color: var(--accent-2); }
+.login-error { font-size: 12.5px; color: var(--red); min-height: 18px; }
+
+/* 令牌输入框右侧的「显示 / 隐藏输入内容」按钮 */
+.pwd-wrap { position: relative; }
+.pwd-wrap input { padding-right: 42px; }
+.pwd-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-dim); cursor: pointer;
+}
+.pwd-toggle:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+body.light .pwd-toggle:hover { background: rgba(15, 23, 42, 0.07); }
+.pwd-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pwd-toggle .eye-hide { display: none; }
+.pwd-toggle.show .eye-show { display: none; }
+.pwd-toggle.show .eye-hide { display: block; }
+
 /* ============ 表单 ============ */
 .form-group { margin-bottom: 13px; }
 .form-group[hidden] { display: none; }
+.form-row { display: flex; gap: 10px; }
+.form-row .form-group { flex: 1; min-width: 0; }
 .form-group label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; font-weight: 500; }
 .form-group input {
   width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);

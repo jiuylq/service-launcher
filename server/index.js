@@ -10,6 +10,7 @@ const { LogStore } = require('./core/log-store');
 const { EventBus } = require('./core/event-bus');
 const configStore = require('./core/config-store');
 const { createServiceManager } = require('./core/service-manager');
+const { createAuth } = require('./core/auth');
 const { localHosts } = require('./core/port-probe');
 const { createApp } = require('./app');
 
@@ -31,8 +32,11 @@ function main() {
     maxLines: MAX_LOG_LINES,
     flushInterval: TIMING.LOG_FLUSH_INTERVAL,
     maxFileBytes: MAX_LOG_FILE_BYTES,
+    // 服务可以单独配置日志目录（logDir）与日志文件名（logFile），未配置时使用全局日志目录与 <id>.log
+    resolveService: (id) => configStore.get().services.find((item) => item.id === id) || null,
   });
   const bus = new EventBus(TIMING.SSE_HEARTBEAT);
+  const auth = createAuth(configStore);
   logStore.onLine = (id, entry) => {
     bus.broadcast({ type: 'log', id, stream: entry.stream, line: entry.line, ts: entry.ts });
   };
@@ -43,6 +47,7 @@ function main() {
     logStore,
     bus,
     manager,
+    auth,
     meta: { configPath: CONFIG_PATH, logDir: LOG_DIR, port: HTTP_PORT },
   });
 
@@ -51,7 +56,8 @@ function main() {
     console.log('==============================================');
     console.log('  ⚡ Service Launcher 已启动');
     console.log(`  ➜ 本机访问: http://127.0.0.1:${HTTP_PORT}`);
-    if (lanIps.length && !HOST) console.log(`  ➜ 局域网访问: http://${lanIps.join(' 或 http://')}:${HTTP_PORT}`);
+    if (lanIps.length && !HOST) console.log(`  ➜ 局域网访问: ${lanIps.map((ip) => `http://${ip}:${HTTP_PORT}`).join(' 或 ')}`);
+    if (auth.isEnabled()) console.log('  ➜ 已启用访问令牌：本机访问免令牌，其他设备访问需在页面输入令牌');
     console.log(`  ➜ 配置文件: ${CONFIG_PATH}`);
     console.log(`  ➜ 日志目录: ${LOG_DIR}`);
     console.log('  ➜ Ctrl+C 退出管理页面（不影响已启动的服务）');

@@ -1,12 +1,15 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 
 // 某些启动方式下 PATH 不含 System32，系统命令必须使用绝对路径
 const SYS_DIR = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+const WIN_DIR = path.join(process.env.SystemRoot || 'C:\\Windows');
 const TASKKILL = path.join(SYS_DIR, 'taskkill.exe');
 const NETSTAT = path.join(SYS_DIR, 'netstat.exe');
+const EXPLORER = path.join(WIN_DIR, 'explorer.exe');
 
 /**
  * 执行一条 shell 命令（不等待结束，用于启动服务、执行停止命令）
@@ -42,4 +45,28 @@ function listTcpConnections() {
   });
 }
 
-module.exports = { TASKKILL, NETSTAT, runHidden, killTree, listTcpConnections };
+/**
+ * 在资源管理器中打开指定目录（目录不存在时先创建）
+ * @param {string} dir 目录路径
+ * @param {string} [explorerPath] 资源管理器程序路径（仅用于测试时替换）
+ * @returns {Promise<boolean>} 是否成功拉起资源管理器
+ */
+function openFolder(dir, explorerPath = EXPLORER) {
+  return new Promise((resolve) => {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch (err) {
+      resolve(false);
+      return;
+    }
+    // 资源管理器独立于管理页面运行：分离进程、不接管输出，避免随本工具一起被结束
+    const child = spawn(explorerPath, [dir], { detached: true, stdio: 'ignore', windowsHide: true });
+    child.once('error', () => resolve(false));
+    child.once('spawn', () => {
+      child.unref();
+      resolve(true);
+    });
+  });
+}
+
+module.exports = { TASKKILL, NETSTAT, EXPLORER, runHidden, killTree, listTcpConnections, openFolder };

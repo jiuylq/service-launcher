@@ -1,4 +1,5 @@
 {
+  "auth": { "token": "6666" },
   "services": [
     {
       "id": "openresty",

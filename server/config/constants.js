@@ -25,6 +25,14 @@ module.exports = Object.freeze({
   /** 单个日志文件超过该大小后轮转为一份备份 */
   MAX_LOG_FILE_BYTES: 5 * 1024 * 1024,
 
+  /** 服务配置字段的取值范围 */
+  LIMITS: Object.freeze({
+    PORT_MIN: 1,
+    PORT_MAX: 65535,
+    ORDER_MAX: 9999, // 启动顺序
+    DELAY_MAX_SECONDS: 3600, // 启动延迟
+  }),
+
   /** 服务运行状态 */
   STATUS: Object.freeze({
     IDLE: 'idle', // 未启动
@@ -49,5 +57,18 @@ module.exports = Object.freeze({
     RECONCILE_INTERVAL: 10000, // 外部服务状态对账间隔
     SSE_HEARTBEAT: 25000, // SSE 心跳间隔
     LOG_FLUSH_INTERVAL: 300, // 日志落盘合并窗口
+    BATCH_POLL_INTERVAL: 500, // 批量启动时轮询服务是否就绪的间隔
+    BATCH_READY_TIMEOUT: 60000, // 批量启动时等待单个服务就绪的上限
+    RESTART_POLL_INTERVAL: 300, // 重启时轮询服务是否已停止的间隔
+    RESTART_STOP_TIMEOUT: 15000, // 重启时等待服务停止的上限
+  }),
+
+  /** 访问令牌 */
+  AUTH: Object.freeze({
+    COOKIE_NAME: 'sl_token', // 登录后写入的 Cookie 名（HttpOnly）
+    COOKIE_MAX_AGE: 2592000, // 登录态保留 30 天
+    MAX_FAILURES: 5, // 连续失败达到该次数后暂时锁定
+    LOCK_MS: 5000, // 锁定时长
+    FAILURE_DELAY: 300, // 令牌错误时的响应延迟，降低暴力猜测速度
   }),
 });

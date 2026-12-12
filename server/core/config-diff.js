@@ -1,7 +1,18 @@
 'use strict';
 
 /** 配置字段中文名（用于日志展示变更明细） */
-const FIELD_LABELS = { type: '类型', name: '名称', cwd: '目录', command: '启动命令', port: '端口', stopCommand: '停止命令' };
+const FIELD_LABELS = {
+  type: '类型',
+  name: '名称',
+  cwd: '目录',
+  command: '启动命令',
+  port: '端口',
+  stopCommand: '停止命令',
+  order: '启动顺序',
+  delay: '启动延迟(秒)',
+  logDir: '日志目录',
+  logFile: '日志文件名',
+};
 
 /**
  * 配置字段的展示值（空值统一显示为 (空)；type 字段显示中文名）

@@ -29,6 +29,16 @@ export function createLogPanel(root, { notify }) {
   let services = [];
   let servicesSignature = '';
   let activeTab = ALL_TAB;
+  let globalLogDir = ''; // 全局日志目录（未单独配置日志目录的服务使用）
+  let configPath = '';
+
+  /** 面板头部显示当前 tab 对应的日志目录：单个服务单独配置了目录时显示其目录，否则显示全局目录 */
+  function updateDirLabel() {
+    const svc = activeTab === ALL_TAB ? null : services.find((item) => item.id === activeTab);
+    const dir = svc && svc.logDir ? svc.logDir : globalLogDir;
+    dirEl.textContent = dir ? `📁 日志: ${dir}` : '';
+    dirEl.title = [dir ? `日志目录: ${dir}` : '', configPath ? `配置文件: ${configPath}` : ''].filter(Boolean).join('\n');
+  }
 
   /** 距底部很近时视为「贴底」，新日志到达后自动滚动 */
   function isNearBottom() {
@@ -68,6 +78,7 @@ export function createLogPanel(root, { notify }) {
       tab.addEventListener('click', () => {
         activeTab = id;
         renderTabs();
+        updateDirLabel();
         replay();
       });
       host.appendChild(tab);
@@ -116,12 +127,13 @@ export function createLogPanel(root, { notify }) {
      * @param {Array} list 服务配置列表
      */
     setServices(list) {
-      const signature = list.map((svc) => `${svc.id}:${svc.name}`).join('|');
+      services = list; // 日志目录可能被修改，始终采用最新配置
+      const signature = list.map((svc) => `${svc.id}:${svc.name}:${svc.logDir || ''}`).join('|');
       if (signature === servicesSignature) return;
       servicesSignature = signature;
-      services = list;
       if (activeTab !== ALL_TAB && !list.some((svc) => svc.id === activeTab)) activeTab = ALL_TAB;
       renderTabs();
+      updateDirLabel();
     },
 
     /**
@@ -142,13 +154,18 @@ export function createLogPanel(root, { notify }) {
     activate(id) {
       activeTab = id;
       renderTabs();
+      updateDirLabel();
       replay();
     },
 
-    /** 在面板头部显示日志目录与配置文件路径 */
+    /**
+     * 记录全局日志目录与配置文件路径，用于面板头部的目录显示
+     * @param {{logDir: string, configPath: string}} meta 后端返回的基础信息
+     */
     setMeta(meta) {
-      dirEl.textContent = `📁 日志: ${meta.logDir}`;
-      dirEl.title = `日志目录: ${meta.logDir}\n配置文件: ${meta.configPath}`;
+      globalLogDir = meta.logDir || '';
+      configPath = meta.configPath || '';
+      updateDirLabel();
     },
 
     /** 清空当前 tab 的页面日志（不影响磁盘上的日志文件） */
@@ -173,6 +190,15 @@ export function createLogPanel(root, { notify }) {
     bindActions(copyButton, clearButton) {
       copyButton.addEventListener('click', () => copyCurrent());
       clearButton.addEventListener('click', () => clearCurrent());
+    },
+
+    /**
+     * 绑定「打开日志目录」按钮：在资源管理器中打开当前 tab 的日志所在文件夹
+     * @param {HTMLElement} button 按钮元素
+     * @param {(id: string|null) => void} handler 点击回调；id 为 null 表示「全部」tab，打开全局日志目录
+     */
+    bindFolderButton(button, handler) {
+      button.addEventListener('click', () => handler(activeTab === ALL_TAB ? null : activeTab));
     },
 
     /** tab 栏滚轮横向滚动：悬停时滚轮（上下/左右）转为左右滚动 */
