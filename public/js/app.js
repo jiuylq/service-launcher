@@ -1,0 +1,342 @@
+import { ApiError, apiGet, apiPost } from './core/api.js';
+import { $, sleep } from './core/dom.js';
+import { createStore } from './core/store.js';
+import { createSse } from './core/sse.js';
+import { initTheme } from './core/theme.js';
+import { createToast } from './components/toast.js';
+import { createProgress } from './components/progress-bar.js';
+import { createServiceCards, statusLabel } from './components/service-cards.js';
+import { createLogPanel } from './components/log-panel.js';
+import { createServiceForm } from './components/service-form.js';
+import { createOverlay } from './components/overlay.js';
+
+const STATUS_REFRESH_DELAY = { start: 4500, stop: 5000 }; // 启停后延迟做一次完整端口探活，校准端口徽标
+
+/**
+ * 页面控制器：持有页面状态，负责与后端交互，并把状态变化驱动到各个组件
+ */
+async function bootstrap() {
+  const toast = createToast($('#toasts'));
+  const progress = createProgress($('#progress-zone'));
+  const logPanel = createLogPanel($('#terminal'), { notify: toast.show });
+  const addForm = createServiceForm($('#form-add'));
+  const editForm = createServiceForm($('#form-edit'));
+  let editingId = null; // 编辑弹窗当前编辑的服务 id
+  let configRev = 0; // 配置版本号：与服务端 config.json 的 rev 保持一致，用于保存冲突检测
+  let selfSaving = 0; // 正在由本页面发起的保存请求数：用于忽略自己触发的 config-saved 事件
+
+  const addDrawer = createOverlay($('#drawer-mask'), $('#drawer'));
+  const editModal = createOverlay($('#modal-mask'), $('#modal'), { onClose: () => { editingId = null; } });
+  const cards = createServiceCards($('#cards'), { onAction: handleCardAction });
+
+  /** 页面状态：服务配置 / 实时状态 / 勾选项 / 类型筛选 */
+  const store = createStore({ services: [], statuses: {}, checkedIds: new Set(), typeFilter: 'all' });
+
+  /** 状态变化 → 统一渲染 */
+  store.subscribe((state) => {
+    cards.render(state);
+    logPanel.setServices(state.services);
+    $('#check-info').textContent = `已选 ${state.checkedIds.size} 项 / 共 ${state.services.length} 项`;
+  });
+
+  /** 采用服务端返回的配置并刷新页面 */
+  function adoptConfig(cfg) {
+    const services = cfg.services || [];
+    configRev = cfg.rev || 0;
+    const alive = new Set(services.map((svc) => svc.id));
+    store.set({
+      services,
+      checkedIds: new Set([...store.get().checkedIds].filter((id) => alive.has(id))),
+    });
+  }
+
+  /** @returns {Promise<Object>} 最新配置 */
+  async function reloadConfig() {
+    const cfg = await apiGet('/api/config');
+    adoptConfig(cfg);
+    return cfg;
+  }
+
+  /** 更新单个服务的实时状态 */
+  function setStatus(id, patch) {
+    const state = store.get();
+    store.set({ statuses: { ...state.statuses, [id]: { ...(state.statuses[id] || {}), ...patch } } });
+  }
+
+  /** 统一提示请求失败（409 冲突时附带最新配置） */
+  function reportFailure(err, fallback) {
+    if (err instanceof ApiError && err.status === 409 && Array.isArray(err.data.services)) {
+      adoptConfig(err.data);
+      toast.warn(err.message);
+      return;
+    }
+    toast.err((err && err.message) || fallback);
+  }
+
+  /** 拉取所有服务的实时状态（含端口探活） */
+  async function refreshStatus(silent = false, button = null) {
+    if (button) {
+      button.disabled = true;
+      button.textContent = '⏳ 检测中...';
+    }
+    try {
+      const list = await apiGet('/api/status');
+      store.set({ statuses: Object.fromEntries(list.map((item) => [item.id, item])) });
+      if (!silent) toast.ok(`状态已刷新：${list.filter((item) => item.portLive).length}/${list.length} 个服务端口在线`);
+      return list;
+    } catch (err) {
+      if (!silent) reportFailure(err, '状态获取失败');
+      return [];
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = '🔄 刷新状态';
+      }
+    }
+  }
+
+  async function handleStart(id) {
+    try {
+      const result = await apiPost('/api/start', { id });
+      if (result.status === 'already') toast.warn('端口已被占用，服务已在运行，已跳过启动');
+      else toast.ok('启动指令已下发');
+    } catch (err) {
+      toast.err(err instanceof ApiError ? err.message : '启动失败');
+      return;
+    }
+    await sleep(STATUS_REFRESH_DELAY.start);
+    refreshStatus(true);
+  }
+
+  async function handleStop(id) {
+    try {
+      await apiPost('/api/stop', { id });
+      toast.ok('停止指令已下发');
+    } catch (err) {
+      toast.err(err instanceof ApiError ? err.message : '停止失败');
+      return;
+    }
+    await sleep(STATUS_REFRESH_DELAY.stop);
+    refreshStatus(true);
+  }
+
+  /** 刷新单个服务的状态（端口探活） */
+  async function handleRefresh(id, button) {
+    const svc = store.get().services.find((item) => item.id === id);
+    const isCommand = (svc && svc.type) === 'command';
+    button?.classList.add('spin');
+    try {
+      const list = await apiGet('/api/status');
+      const statuses = Object.fromEntries(list.map((item) => [item.id, item]));
+      store.set({ statuses });
+      const status = statuses[id] || {};
+      toast.show(
+        `${svc ? svc.name : id}：${statusLabel(status.status, isCommand)}${!isCommand && status.portLive ? ' · 端口在线' : ''}`,
+        status.portLive || (isCommand && status.status === 'stopped') ? 'ok' : 'warn',
+      );
+    } catch (err) {
+      reportFailure(err, '状态获取失败');
+    } finally {
+      button?.classList.remove('spin');
+    }
+  }
+
+  /** 打开编辑弹窗：先同步最新配置（防止覆盖外部修改），再填充当前服务配置 */
+  async function openEditor(id) {
+    try {
+      await reloadConfig();
+    } catch (err) {
+      reportFailure(err, '配置加载失败');
+      return;
+    }
+    const svc = store.get().services.find((item) => item.id === id);
+    if (!svc) {
+      toast.err('服务不存在（可能已被删除）');
+      return;
+    }
+    editingId = id;
+    $('#modal-title').textContent = `✏️ 编辑配置：${svc.name}`;
+    editForm.fill(svc);
+    editModal.open();
+  }
+
+  /** 保存服务配置（新增与编辑共用）；成功返回 true */
+  async function saveService(service) {
+    selfSaving += 1;
+    try {
+      const cfg = await apiPost('/api/config/service', { rev: configRev, service });
+      adoptConfig(cfg);
+      return true;
+    } catch (err) {
+      reportFailure(err, '配置保存失败');
+      return false;
+    } finally {
+      selfSaving -= 1;
+    }
+  }
+
+  /** 卡片上的操作（按钮与勾选） */
+  function handleCardAction(action, id, button) {
+    switch (action) {
+      case 'start': handleStart(id); break;
+      case 'stop': handleStop(id); break;
+      case 'refresh': handleRefresh(id, button); break;
+      case 'log': logPanel.activate(id); break;
+      case 'edit': openEditor(id); break;
+      case 'toggle': {
+        const checked = new Set(store.get().checkedIds);
+        if (checked.has(id)) checked.delete(id);
+        else checked.add(id);
+        store.set({ checkedIds: checked });
+        break;
+      }
+      default: break;
+    }
+  }
+
+  /* ---------- 实时事件（SSE） ---------- */
+  createSse('/api/events', {
+    log(evt) {
+      logPanel.append(evt.id, { ts: evt.ts || Date.now(), stream: evt.stream, line: evt.line });
+    },
+    status(evt) {
+      const patch = { status: evt.status, pid: evt.pid };
+      // 端口在线标记：有 PID 视为在线；停止/失败/未启动时端口必然不再在线
+      if (typeof evt.portLive === 'boolean') patch.portLive = evt.portLive;
+      else if (evt.pid) patch.portLive = true;
+      else if (['stopped', 'failed', 'idle'].includes(evt.status)) patch.portLive = false;
+      setStatus(evt.id, patch);
+    },
+    progress(evt) {
+      progress.show(evt.total, evt.done, evt.text, evt.finished);
+      if (evt.finished) toast.ok(evt.text);
+    },
+    init(evt) {
+      store.set({
+        statuses: { ...store.get().statuses, ...evt.statuses },
+      });
+    },
+    'config-saved'(evt) {
+      if (selfSaving > 0) return; // 本页面的保存，响应里已带回最新配置
+      apiGet('/api/config')
+        .then((cfg) => {
+          adoptConfig(cfg);
+          const svc = cfg.services.find((item) => item.id === evt.id);
+          toast.show(`配置已在其他窗口更新：${svc ? svc.name : '有服务被删除'}`, 'warn');
+        })
+        .catch(() => {});
+    },
+    onOpen(reconnected) {
+      if (reconnected) refreshStatus(true); // 断线重连后补一次状态，弥补断线期间的变更
+    },
+    onError() {
+      // 自动重连由浏览器处理
+    },
+  });
+
+  /* ---------- 页面事件绑定 ---------- */
+  initTheme($('#btn-theme'));
+  $('#btn-refresh').addEventListener('click', (event) => refreshStatus(false, event.currentTarget));
+  $('#btn-config').addEventListener('click', () => addDrawer.open());
+  logPanel.bindActions($('.term-copy'), $('.term-clear'));
+  logPanel.bindTabWheel();
+  logPanel.bindResize($('.term-resize'));
+
+  // 类型筛选 tab 切换：按类型过滤卡片
+  $('#type-tabs').addEventListener('click', (event) => {
+    const tab = event.target.closest('.type-tab');
+    if (!tab) return;
+    for (const item of document.querySelectorAll('#type-tabs .type-tab')) item.classList.toggle('active', item === tab);
+    store.set({ typeFilter: tab.dataset.tf });
+  });
+
+  // 批量启动选中服务（进度由 SSE progress 事件驱动）
+  $('#btn-start-all').addEventListener('click', async () => {
+    const ids = [...store.get().checkedIds];
+    if (!ids.length) {
+      toast.warn('请先勾选要启动的服务');
+      return;
+    }
+    progress.show(ids.length, 0, `开始启动 ${ids.length} 个服务...`);
+    try {
+      await apiPost('/api/start-batch', { ids });
+    } catch (err) {
+      progress.hide();
+      reportFailure(err, '批量启动失败');
+    }
+  });
+
+  // 停止全部（命令任务是一次性执行，不在停止范围内）
+  $('#btn-stop-all').addEventListener('click', async () => {
+    const ids = store.get().services.filter((svc) => (svc.type || 'service') !== 'command').map((svc) => svc.id);
+    if (!ids.length) {
+      toast.warn('没有可停止的服务');
+      return;
+    }
+    const results = await Promise.all(ids.map((id) => apiPost('/api/stop', { id }).catch(() => null)));
+    toast.show(results.every(Boolean) ? '停止指令已全部下发' : '部分服务停止指令下发失败，请查看日志', results.every(Boolean) ? 'ok' : 'warn');
+    await sleep(STATUS_REFRESH_DELAY.stop);
+    refreshStatus(true);
+  });
+
+  // 新增服务
+  $('#btn-add-service').addEventListener('click', async () => {
+    const svc = addForm.read();
+    const error = addForm.validate(svc);
+    if (error) {
+      toast.err(error);
+      return;
+    }
+    const service = { id: createId(), ...svc };
+    if (!(await saveService(service))) return;
+    addForm.reset();
+    addDrawer.close();
+    toast.ok(`「${svc.name}」已添加并保存到 config.json`);
+  });
+
+  // 保存修改（单服务更新，不整体覆盖）
+  $('#btn-save-service').addEventListener('click', async () => {
+    if (!editingId) return;
+    const svc = editForm.read();
+    const error = editForm.validate(svc);
+    if (error) {
+      toast.err(error);
+      return;
+    }
+    if (!(await saveService({ id: editingId, ...svc }))) return;
+    editModal.close();
+    toast.ok(`「${svc.name}」配置已保存`);
+  });
+
+  // 删除服务
+  $('#btn-del-service').addEventListener('click', async () => {
+    if (!editingId) return;
+    const svc = store.get().services.find((item) => item.id === editingId);
+    if (!window.confirm(`确定删除「${svc ? svc.name : '服务'}」的配置吗？该操作不可撤销。`)) return;
+    selfSaving += 1;
+    try {
+      const cfg = await apiPost('/api/config/delete', { rev: configRev, id: editingId });
+      adoptConfig(cfg);
+      editModal.close();
+      toast.warn(`「${svc ? svc.name : '服务'}」已删除`);
+    } catch (err) {
+      reportFailure(err, '删除失败');
+    } finally {
+      selfSaving -= 1;
+    }
+  });
+
+  /* ---------- 初始化 ---------- */
+  const [cfg, logsById] = await Promise.all([apiGet('/api/config'), apiGet('/api/logs')]);
+  adoptConfig(cfg);
+  logPanel.load(logsById);
+  await refreshStatus(true);
+  apiGet('/api/meta').then((meta) => logPanel.setMeta(meta)).catch(() => {});
+}
+
+/** 生成服务 id：时间戳 + 随机串，保证唯一 */
+function createId() {
+  return 'svc-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+export { bootstrap };

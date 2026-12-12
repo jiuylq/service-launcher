@@ -1,0 +1,48 @@
+/* ============ 整体布局 ============ */
+.app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; padding: 22px 28px 16px; gap: 16px; }
+
+/* ============ 顶部标题栏 ============ */
+.header { display: flex; align-items: center; gap: 16px; animation: fadeUp 0.5s ease both; }
+.logo-wrap { display: flex; align-items: center; gap: 12px; }
+.logo-badge {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px;
+  background: linear-gradient(135deg, #4f46e5, #0891b2); box-shadow: 0 4px 22px rgba(79, 70, 239, 0.45);
+  animation: logoPulse 3s ease-in-out infinite;
+}
+body.light .logo-badge { box-shadow: 0 4px 18px rgba(79, 70, 239, 0.3); }
+@keyframes logoPulse { 0%, 100% { box-shadow: 0 4px 22px rgba(79, 70, 239, 0.45); } 50% { box-shadow: 0 4px 34px rgba(34, 211, 238, 0.5); } }
+.title h1 { font-size: 21px; font-weight: 700; letter-spacing: 0.5px; }
+.title h1 span { background: linear-gradient(90deg, #8ea2ff, #22d3ee); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.title .sub { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+.header-actions { margin-left: auto; display: flex; gap: 10px; }
+
+/* ============ 控制条 + 进度条 ============ */
+.control-bar {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+  backdrop-filter: blur(12px); animation: fadeUp 0.5s 0.08s ease both;
+}
+.control-bar .hint { font-size: 12.5px; color: var(--text-dim); margin-left: 4px; }
+
+/* ============ 类型筛选 tab ============ */
+.type-tabs { display: flex; gap: 6px; }
+.type-tab {
+  font-size: 13px; font-weight: 500; padding: 6px 16px; border-radius: 10px; cursor: pointer;
+  color: var(--text-dim); border: 1px solid var(--border); background: var(--bg-card);
+  transition: all 0.2s; user-select: none;
+}
+.type-tab:hover { color: var(--text); background: var(--bg-card-hover); }
+.type-tab.active { color: #fff; background: linear-gradient(135deg, #4f46e5, #0891b2); border-color: transparent; }
+
+/* ============ 服务卡片网格 ============ */
+.cards {
+  flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px;
+  align-content: start; padding-right: 4px; animation: fadeUp 0.5s 0.16s ease both;
+}
+.cards::-webkit-scrollbar { width: 8px; }
+.cards::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+body.light .cards::-webkit-scrollbar-thumb { background: rgba(13, 22, 40, 0.18); }
+
+/* 空状态 */
+.empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 0; color: var(--text-faint); }
+.empty-state .big { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }

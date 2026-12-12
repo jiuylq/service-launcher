@@ -1,0 +1,61 @@
+/* ============ 全局变量与基础样式 ============ */
+:root {
+  --bg-deep: #0a0e1a;
+  --bg-card: rgba(255, 255, 255, 0.045);
+  --bg-card-hover: rgba(255, 255, 255, 0.075);
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #e8ecf5;
+  --text-dim: #8a93a8;
+  --text-faint: #5b6478;
+  --accent: #6c8cff;
+  --accent-2: #22d3ee;
+  --green: #34d399;
+  --yellow: #fbbf24;
+  --orange: #fb923c;
+  --red: #f87171;
+  --blue: #60a5fa;
+  --radius: 14px;
+  --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+
+/* ============ 白天主题（body.light 覆盖变量 + 少量硬编码表面） ============ */
+body.light {
+  --bg-deep: #eef2f9;
+  --bg-card: rgba(13, 22, 40, 0.05);
+  --bg-card-hover: rgba(13, 22, 40, 0.09);
+  --border: rgba(13, 22, 40, 0.14);
+  --text: #1c2436;
+  --text-dim: #55607a;
+  --text-faint: #8b96ad;
+  --accent: #4f6ef7;
+  --accent-2: #0891b2;
+  --green: #059669;
+  --yellow: #d97706;
+  --orange: #ea580c;
+  --red: #dc2626;
+  --blue: #2563eb;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: var(--bg-deep);
+  color: var(--text);
+  overflow: hidden;
+  min-width: 960px;
+}
+
+/* ============ 背景光斑动画 ============ */
+.bg-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.bg-orbs::before, .bg-orbs::after {
+  content: ""; position: absolute; width: 560px; height: 560px; border-radius: 50%;
+  filter: blur(130px); opacity: 0.22;
+}
+.bg-orbs::before { background: #3b5bdb; top: -200px; left: -140px; animation: drift1 26s ease-in-out infinite alternate; }
+.bg-orbs::after { background: #0e7490; bottom: -240px; right: -160px; animation: drift2 32s ease-in-out infinite alternate; }
+body.light .bg-orbs::before, body.light .bg-orbs::after { opacity: 0.1; }
+@keyframes drift1 { to { transform: translate(120px, 90px) scale(1.15); } }
+@keyframes drift2 { to { transform: translate(-110px, -80px) scale(1.1); } }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } }

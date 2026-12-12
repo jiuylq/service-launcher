@@ -1,0 +1,61 @@
+/* ============ 日志终端面板 ============ */
+.terminal {
+  height: 300px; flex-shrink: 0; display: flex; flex-direction: column;
+  background: rgba(5, 8, 16, 0.85); border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; animation: fadeUp 0.5s 0.24s ease both;
+}
+body.light .terminal { background: rgba(255, 255, 255, 0.88); }
+
+/* 顶部拖拽条：按住上下拖动调节面板高度 */
+.term-resize { height: 8px; flex-shrink: 0; cursor: ns-resize; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.term-resize::before { content: ''; width: 46px; height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.13); transition: background 0.2s, width 0.2s; }
+.term-resize:hover::before, .term-resize.dragging::before { background: var(--accent-2); width: 80px; }
+body.light .term-resize::before { background: rgba(13, 22, 40, 0.16); }
+body.light .term-resize:hover::before, body.light .term-resize.dragging::before { background: var(--accent-2); }
+body.term-resizing { cursor: ns-resize; user-select: none; }
+body.term-resizing .card { pointer-events: none; }
+
+.term-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.03); }
+body.light .term-head { background: rgba(13, 22, 40, 0.035); }
+.term-title { font-size: 12.5px; font-weight: 600; color: var(--text-dim); letter-spacing: 1px; display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
+.term-title .dots { display: flex; gap: 5px; }
+.term-title .dots i { width: 10px; height: 10px; border-radius: 50%; }
+.term-title .dots i:nth-child(1) { background: #ff5f57; } .term-title .dots i:nth-child(2) { background: #febc2e; } .term-title .dots i:nth-child(3) { background: #28c840; }
+
+/* tab 栏：「全部」固定不滚动，服务 tab 占满剩余空间，超出横向滚动（支持滚轮） */
+.term-tabs-static { display: flex; flex-shrink: 0; }
+.term-tabs { display: flex; gap: 4px; margin-left: 8px; overflow-x: auto; overflow-y: hidden; flex: 1 1 auto; min-width: 120px; scrollbar-width: none; }
+.term-tabs::-webkit-scrollbar { height: 0; }
+.term-tab {
+  font-size: 12px; padding: 5px 13px; border-radius: 8px; color: var(--text-dim); cursor: pointer;
+  border: 1px solid transparent; white-space: nowrap; transition: all 0.2s; user-select: none; flex-shrink: 0;
+}
+.term-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.term-tab.active { color: var(--accent-2); background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.3); }
+body.light .term-tab:hover { background: rgba(13, 22, 40, 0.06); }
+body.light .term-tab.active { background: rgba(8, 145, 178, 0.09); }
+
+.term-dir { font-size: 11px; color: var(--text-faint); margin-right: 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.term-body { flex: 1; overflow-y: auto; padding: 10px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.75; }
+.term-body::-webkit-scrollbar { width: 8px; }
+.term-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 99px; }
+body.light .term-body::-webkit-scrollbar-thumb { background: rgba(13, 22, 40, 0.18); }
+.log-line { white-space: pre-wrap; word-break: break-all; animation: logIn 0.25s ease both; }
+@keyframes logIn { from { opacity: 0; } }
+.log-line .lv { display: inline-block; min-width: 42px; margin-right: 8px; opacity: 0.55; }
+.log-line.out { color: #c4d0e4; }
+.log-line.err { color: #fda4af; }
+.log-line.system { color: #7dd3fc; }
+/* 白天模式：日志文字换成深色系，保证白底可读 */
+body.light .log-line.out { color: #334155; }
+body.light .log-line.err { color: #be123c; }
+body.light .log-line.system { color: #0369a1; }
+.term-empty { height: 100%; display: grid; place-items: center; color: var(--text-faint); font-size: 12.5px; }
+
+/* 小屏适配：头部换两行（标题+按钮 / tab 独占一行），隐藏日志目录提示 */
+@media (max-width: 960px) {
+  .term-head { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; }
+  .term-tabs { order: 10; flex-basis: 100%; margin-left: 0; }
+  .term-dir { display: none; }
+}
