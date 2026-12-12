@@ -48,13 +48,13 @@
     {
       "id": "svc-mxiubm2qn9f",
       "type": "command",
-      "name": "service-launcher git",
-      "cwd": "D:\\Tools\\Bash\\service-launcher",
-      "command": "git status",
+      "name": "打包 admweb",
+      "cwd": "D:\\Work\\Project\\admweb",
+      "command": "pnpm run build:dehe",
       "port": null,
       "stopCommand": null,
       "checked": false
     }
   ],
-  "rev": 17
+  "rev": 18
 }

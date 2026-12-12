@@ -1,0 +1,23 @@
+{
+  "name": "service-launcher",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Windows 服务启动管理器（Vue 3 前端 + Express 后端）",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:server": "npm --workspace @service-launcher/server run dev",
+    "dev:web": "npm --workspace web run dev",
+    "build": "npm --workspace web run build",
+    "start": "npm --workspace @service-launcher/server run start",
+    "preview": "npm run build && npm start"
+  },
+  "volta": {
+    "node": "24.14.0",
+    "yarn": "1.22.22",
+    "pnpm": "10.32.1"
+  }
+}
