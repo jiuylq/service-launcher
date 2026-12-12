@@ -57,7 +57,7 @@
     }
   ],
   "logging": {
-    "autoClean": false,
+    "autoClean": true,
     "retentionDays": 30
   },
   "rev": 18

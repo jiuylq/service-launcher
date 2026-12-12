@@ -1,6 +1,8 @@
 import type {
   LauncherConfig,
   LauncherMeta,
+  LauncherSettings,
+  LoggingSettings,
   LogEntry,
   ServiceConfig,
   ServiceRuntime,
@@ -56,4 +58,7 @@ export const api = {
   start: (id: string) => post<{ ok: boolean; status: string }>('/api/start', { id }),
   stop: (id: string) => post<{ ok: boolean }>('/api/stop', { id }),
   startBatch: (ids: string[]) => post<{ ok: boolean }>('/api/start-batch', { ids }),
+  getSettings: () => request<LauncherSettings>('/api/settings'),
+  saveSettings: (logging: LoggingSettings) =>
+    post<LauncherSettings>('/api/settings', { logging }),
 };

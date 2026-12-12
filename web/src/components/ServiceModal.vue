@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue';
+import { useDialog } from 'naive-ui';
 import BaseSelect from './BaseSelect.vue';
-import { useLauncher } from '../composables/useLauncher';
-import { toast } from '../composables/useToasts';
 import type { ServiceConfig } from '../types';
+import { useLauncherStore } from '../stores/launcher';
+import { toast } from '../stores/toast';
 
 const props = defineProps<{ service: ServiceConfig | null }>();
 
 const open = defineModel<boolean>('open', { default: false });
 
-const { reloadConfig, saveService, deleteService } = useLauncher();
+const launcher = useLauncherStore();
+const dialog = useDialog();
 
 const typeOptions = [
   { value: 'service', label: '🛠️ 服务（常驻运行，支持端口检测/停止）' },
@@ -68,25 +70,37 @@ async function save() {
     stopCommand: type === 'command' ? null : form.stopCommand.trim() || null,
     checked: false,
   };
-  if (await saveService(updated)) {
+  if (await launcher.saveService(updated)) {
     toast(`「${name}」配置已保存`, 'ok');
     close();
   }
 }
 
-async function remove() {
-  const svc = props.service;
-  if (!svc) return;
+/** 实际删除逻辑（由确认弹窗触发） */
+async function doRemove(svc: ServiceConfig) {
   // 先同步最新配置，避免删除时 rev 冲突
   try {
-    await reloadConfig();
+    await launcher.reloadConfig();
   } catch (e) {
     // 用当前内存版本
   }
-  if (await deleteService(svc.id)) {
+  if (await launcher.deleteService(svc.id)) {
     toast(`「${svc.name}」已删除`, 'warn');
     close();
   }
+}
+
+/** 删除前二次确认，避免误点 */
+function remove() {
+  const svc = props.service;
+  if (!svc) return;
+  dialog.warning({
+    title: '删除服务配置',
+    content: `确定要删除「${svc.name}」吗？只会移除 config.json 中的配置，不会停止已在运行的进程。`,
+    positiveText: '删除',
+    negativeText: '取消',
+    onPositiveClick: () => doRemove(svc),
+  });
 }
 </script>
 

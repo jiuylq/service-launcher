@@ -66,3 +66,19 @@ export interface LauncherMeta {
 
 /** 类型筛选值 */
 export type TypeFilter = 'all' | ServiceType;
+
+/** 日志保留策略（对应 config.json 的 logging 字段） */
+export interface LoggingSettings {
+  autoClean: boolean;
+  retentionDays: number;
+}
+
+/** /api/settings 返回的设置信息 */
+export interface LauncherSettings {
+  logging: LoggingSettings;
+  paths: {
+    configPath: string;
+    logDir: string;
+  };
+  version: string;
+}

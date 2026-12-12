@@ -1,58 +1,54 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import AppHeader from './components/AppHeader.vue';
-import ControlBar from './components/ControlBar.vue';
-import TypeTabs from './components/TypeTabs.vue';
-import ServiceGrid from './components/ServiceGrid.vue';
-import LogTerminal from './components/LogTerminal.vue';
-import ServiceDrawer from './components/ServiceDrawer.vue';
-import ServiceModal from './components/ServiceModal.vue';
+import { computed, onMounted } from 'vue';
+import { NConfigProvider, NDialogProvider, darkTheme, dateZhCN, zhCN } from 'naive-ui';
+import type { GlobalThemeOverrides } from 'naive-ui';
+import DefaultLayout from './layouts/DefaultLayout.vue';
 import ToastHost from './components/ToastHost.vue';
-import { useLauncher } from './composables/useLauncher';
-import { toast } from './composables/useToasts';
-import type { ServiceConfig } from './types';
+import { useLauncherStore } from './stores/launcher';
+import { useThemeStore } from './stores/theme';
 
-const { services, typeFilter, initLauncher, reloadConfig } = useLauncher();
+const themeStore = useThemeStore();
+const launcher = useLauncherStore();
 
-const drawerOpen = ref(false);
-const modalOpen = ref(false);
-const editing = ref<ServiceConfig | null>(null);
+const theme = computed(() => (themeStore.isDark ? darkTheme : null));
 
+/** 把 Naive UI 的主色 / 圆角对齐现有配色，避免新增组件与旧界面割裂 */
+const themeOverrides = computed<GlobalThemeOverrides>(() => ({
+  common: {
+    primaryColor: themeStore.isDark ? '#6c8cff' : '#4f6ef7',
+    primaryColorHover: themeStore.isDark ? '#8ea2ff' : '#6b86f9',
+    primaryColorPressed: themeStore.isDark ? '#5a78e6' : '#3f5ae0',
+    primaryColorSuppl: themeStore.isDark ? '#6c8cff' : '#4f6ef7',
+    infoColor: themeStore.isDark ? '#22d3ee' : '#0891b2',
+    successColor: themeStore.isDark ? '#34d399' : '#059669',
+    warningColor: themeStore.isDark ? '#fbbf24' : '#d97706',
+    errorColor: themeStore.isDark ? '#f87171' : '#dc2626',
+    borderRadius: '8px',
+    fontFamily: 'inherit',
+    popoverColor: themeStore.isDark ? '#151b2b' : '#ffffff',
+    cardColor: themeStore.isDark ? '#141a28' : '#ffffff',
+    modalColor: themeStore.isDark ? '#141a28' : '#ffffff',
+  },
+}));
+
+// 应用启动即完成初始化，切换页面不会中断 SSE 与日志缓冲
 onMounted(() => {
-  initLauncher();
+  launcher.initLauncher();
 });
-
-/**
- * 打开编辑弹窗：先同步最新配置（防止覆盖外部修改），再填充当前服务配置
- */
-async function openEdit(id: string) {
-  try {
-    await reloadConfig();
-  } catch (e) {
-    // 加载失败仍用内存数据
-  }
-  const svc = services.value.find((s) => s.id === id);
-  if (!svc) {
-    toast('服务不存在（可能已被删除）', 'err');
-    return;
-  }
-  editing.value = { ...svc };
-  modalOpen.value = true;
-}
 </script>
 
 <template>
-  <div class="bg-orbs"></div>
-
-  <div class="app">
-    <AppHeader @add="drawerOpen = true" />
-    <ControlBar />
-    <TypeTabs v-model="typeFilter" />
-    <ServiceGrid @edit="openEdit" />
-    <LogTerminal />
-  </div>
-
-  <ServiceDrawer v-model:open="drawerOpen" />
-  <ServiceModal v-model:open="modalOpen" :service="editing" />
-  <ToastHost />
+  <n-config-provider
+    :theme="theme"
+    :theme-overrides="themeOverrides"
+    :locale="zhCN"
+    :date-locale="dateZhCN"
+    class="root-provider"
+  >
+    <n-dialog-provider>
+      <div class="bg-orbs"></div>
+      <DefaultLayout />
+      <ToastHost />
+    </n-dialog-provider>
+  </n-config-provider>
 </template>

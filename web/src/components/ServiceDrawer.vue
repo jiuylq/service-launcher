@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
 import BaseSelect from './BaseSelect.vue';
-import { useLauncher } from '../composables/useLauncher';
-import { toast } from '../composables/useToasts';
 import type { ServiceConfig } from '../types';
+import { useLauncherStore } from '../stores/launcher';
+import { toast } from '../stores/toast';
 
 const open = defineModel<boolean>('open', { default: false });
 
-const { reloadConfig, saveService } = useLauncher();
+const launcher = useLauncherStore();
 
 const typeOptions = [
   { value: 'service', label: '🛠️ 服务（常驻运行，支持端口检测/停止）' },
@@ -49,7 +49,7 @@ async function addService() {
   }
   // 先同步最新配置，避免冲掉外部修改
   try {
-    await reloadConfig();
+    await launcher.reloadConfig();
   } catch (e) {
     // 用当前内存版本
   }
@@ -63,7 +63,7 @@ async function addService() {
     stopCommand: type === 'command' ? null : stopCommand || null,
     checked: false,
   };
-  if (await saveService(svc)) {
+  if (await launcher.saveService(svc)) {
     reset();
     toast(`「${name}」已添加并保存到 config.json`, 'ok');
   }

@@ -372,3 +372,88 @@ body.light .cselect-opt.selected { color: #0891b2; background: rgba(8, 145, 178,
 /* 空状态 */
 .empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 0; color: var(--text-faint); }
 .empty-state .big { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+
+/* ============ 应用外壳（路由 / UI 框架接入后新增） ============ */
+.root-provider, .n-config-provider { height: 100%; }
+
+/* 顶部导航 */
+.nav { display: flex; align-items: center; gap: 8px; animation: fadeUp 0.45s ease both; }
+.nav-item {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;
+  color: var(--text-dim); text-decoration: none; border: 1px solid transparent;
+  transition: all 0.18s; user-select: none; cursor: pointer;
+}
+.nav-item:hover { color: var(--text); background: var(--bg-card-hover); }
+.nav-item.active { color: var(--text); background: var(--bg-card); border-color: var(--border); }
+.nav-item.active .nav-icon { filter: drop-shadow(0 0 6px var(--accent)); }
+.nav-icon { font-size: 14px; }
+
+/* 路由页面容器：占满剩余高度，页面内部自行滚动 */
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+
+/* ============ 设置页 ============ */
+.settings {
+  flex: 1; min-height: 0; overflow-y: auto; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 14px; align-content: start; padding-right: 4px;
+  animation: fadeUp 0.45s 0.05s ease both;
+}
+.settings::-webkit-scrollbar { width: 8px; }
+.settings::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+body.light .settings::-webkit-scrollbar-thumb { background: rgba(13, 22, 40, 0.16); }
+
+.setting-card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 18px 20px; backdrop-filter: blur(14px);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.setting-head { display: flex; align-items: center; gap: 10px; }
+.setting-head h3 { font-size: 14.5px; font-weight: 650; }
+.setting-head .n-tag { margin-left: auto; }
+.setting-desc { font-size: 12.5px; line-height: 1.65; color: var(--text-dim); }
+.setting-row { display: flex; align-items: center; gap: 16px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.setting-label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.setting-label strong { font-size: 13px; font-weight: 600; }
+.setting-label span { font-size: 12px; color: var(--text-faint); line-height: 1.5; }
+.setting-actions { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+.dirty-hint { font-size: 12px; color: var(--yellow); }
+
+.path-row { display: flex; align-items: center; gap: 10px; }
+.path-key { font-size: 12.5px; color: var(--text-dim); width: 62px; flex: none; }
+.path-value {
+  flex: 1; min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--text);
+  background: rgba(0, 0, 0, 0.18); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+body.light .path-value { background: rgba(13, 22, 40, 0.04); }
+
+.theme-options { display: flex; gap: 10px; }
+.theme-option {
+  flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text-dim); font-size: 13px; font-family: inherit;
+  cursor: pointer; transition: all 0.18s;
+}
+.theme-option:hover { background: var(--bg-card-hover); color: var(--text); }
+.theme-option.active {
+  border-color: var(--accent); color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(108, 140, 255, 0.35), 0 4px 18px rgba(108, 140, 255, 0.18);
+}
+
+.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.stat {
+  display: flex; flex-direction: column; gap: 3px; padding: 10px 12px;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+}
+body.light .stat { background: rgba(13, 22, 40, 0.03); }
+.stat-v { font-size: 19px; font-weight: 700; letter-spacing: 0.5px; }
+.stat-k { font-size: 11.5px; color: var(--text-faint); }
+
+/* ============ 404 ============ */
+.not-found { flex: 1; display: grid; place-items: center; align-content: center; gap: 12px; }
+.nf-code {
+  font-size: 64px; font-weight: 800; letter-spacing: 2px;
+  background: linear-gradient(90deg, #8ea2ff, #22d3ee);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.not-found p { color: var(--text-dim); font-size: 13px; }

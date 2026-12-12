@@ -9,6 +9,25 @@ const { pushLog } = require('./log-store');
 /** 配置字段中文名（用于日志展示变更明细） */
 const CFG_FIELD_LABELS = { type: '类型', name: '名称', cwd: '目录', command: '启动命令', port: '端口', stopCommand: '停止命令' };
 
+/** 日志策略默认值（与 log-store 的读取逻辑保持一致） */
+const DEFAULT_LOGGING = { autoClean: false, retentionDays: 30 };
+
+/**
+ * 规范化日志策略：字段缺失或非法时回落默认值
+ * @param {*} raw config.json 中的 logging 字段
+ * @returns {{autoClean: boolean, retentionDays: number}}
+ */
+function normalizeLogging(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const days = Number(src.retentionDays);
+  return {
+    autoClean: src.autoClean === true,
+    retentionDays: Number.isFinite(days) && days > 0
+      ? Math.min(3650, Math.round(days))
+      : DEFAULT_LOGGING.retentionDays,
+  };
+}
+
 /**
  * 读取 config.json（不存在时返回空配置）
  * @returns {{rev: number, services: Array}} 服务配置列表
@@ -70,4 +89,4 @@ function logConfigChange(oldSvc, newSvc) {
   for (const c of changes) pushLog(newSvc.id, 'system', c);
 }
 
-module.exports = { loadConfig, saveConfig, cfgVal, logConfigChange, CFG_FIELD_LABELS };
+module.exports = { loadConfig, saveConfig, cfgVal, logConfigChange, CFG_FIELD_LABELS, DEFAULT_LOGGING, normalizeLogging };

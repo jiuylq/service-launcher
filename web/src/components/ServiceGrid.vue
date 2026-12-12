@@ -1,29 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import ServiceCard from './ServiceCard.vue';
-import { useLauncher } from '../composables/useLauncher';
+import { useLauncherStore } from '../stores/launcher';
 
-const emit = defineEmits<{ (e: 'edit', id: string): void }>();
-
-const { services, typeFilter } = useLauncher();
+const launcher = useLauncherStore();
 
 const filtered = computed(() =>
-  services.value.filter((s) => typeFilter.value === 'all' || (s.type || 'service') === typeFilter.value),
+  launcher.services.filter(
+    (s) => launcher.typeFilter === 'all' || (s.type || 'service') === launcher.typeFilter,
+  ),
 );
 
 const emptyText = computed(() =>
-  typeFilter.value === 'all' ? '暂无配置，点击右上角「新增服务」添加' : '该类型下暂无配置',
+  launcher.typeFilter === 'all' ? '暂无配置，点击右上角「新增服务」添加' : '该类型下暂无配置',
 );
 </script>
 
 <template>
   <div class="cards">
-    <ServiceCard
-      v-for="svc in filtered"
-      :key="svc.id"
-      :service="svc"
-      @edit="emit('edit', $event)"
-    />
+    <ServiceCard v-for="svc in filtered" :key="svc.id" :service="svc" />
     <div v-if="!filtered.length" class="empty-state">
       <div class="big">📭</div>
       {{ emptyText }}

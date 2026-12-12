@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { useLauncher } from '../composables/useLauncher';
-import { toast } from '../composables/useToasts';
+import { useLauncherStore } from '../stores/launcher';
+import { toast } from '../stores/toast';
 
-const { services, activeTab, displayLogs, meta, currentLogText, clearLogs } = useLauncher();
+const launcher = useLauncherStore();
 
 const terminalEl = ref<HTMLElement | null>(null);
 const bodyEl = ref<HTMLElement | null>(null);
@@ -18,11 +18,13 @@ const BOTTOM_KEEP = 220; // 拖大时距窗口底部至少保留的空间
 
 const emptyText = computed(() => {
   if (clearedMsg.value) return clearedMsg.value;
-  return activeTab.value === 'all' ? '等待服务启动后输出日志...' : '该服务暂无日志';
+  return launcher.activeTab === 'all' ? '等待服务启动后输出日志...' : '该服务暂无日志';
 });
 
-const logDirText = computed(() => (meta.logDir ? `📁 日志: ${meta.logDir}` : ''));
-const logDirTitle = computed(() => `日志目录: ${meta.logDir}\n配置文件: ${meta.configPath}`);
+const logDirText = computed(() => (launcher.meta.logDir ? `📁 日志: ${launcher.meta.logDir}` : ''));
+const logDirTitle = computed(
+  () => `日志目录: ${launcher.meta.logDir}\n配置文件: ${launcher.meta.configPath}`,
+);
 
 /** 用户是否停留在底部（手动上翻时暂停自动滚动） */
 function onScroll() {
@@ -33,9 +35,9 @@ function onScroll() {
 
 /** 新日志到达时自动滚到底部 */
 watch(
-  () => displayLogs.value.length,
+  () => launcher.displayLogs.length,
   async () => {
-    if (displayLogs.value.length) clearedMsg.value = '';
+    if (launcher.displayLogs.length) clearedMsg.value = '';
     await nextTick();
     const el = bodyEl.value;
     if (el && stick.value) el.scrollTop = el.scrollHeight;
@@ -43,13 +45,16 @@ watch(
 );
 
 /** 切换 tab 时清空提示并滚到底部 */
-watch(activeTab, async () => {
-  clearedMsg.value = '';
-  stick.value = true;
-  await nextTick();
-  const el = bodyEl.value;
-  if (el) el.scrollTop = el.scrollHeight;
-});
+watch(
+  () => launcher.activeTab,
+  async () => {
+    clearedMsg.value = '';
+    stick.value = true;
+    await nextTick();
+    const el = bodyEl.value;
+    if (el) el.scrollTop = el.scrollHeight;
+  },
+);
 
 /** tab 栏滚轮横向滚动 */
 function onWheel(e: WheelEvent) {
@@ -85,13 +90,13 @@ function startDrag(e: MouseEvent) {
 
 function copyLog() {
   navigator.clipboard
-    .writeText(currentLogText())
+    .writeText(launcher.currentLogText())
     .then(() => toast('日志已复制到剪贴板', 'ok'))
     .catch(() => toast('复制失败', 'err'));
 }
 
 function clearLog() {
-  clearLogs();
+  launcher.clearLogs();
   clearedMsg.value = '日志已清空';
 }
 
@@ -112,17 +117,21 @@ onMounted(() => {
     <div class="term-head">
       <div class="term-title"><span class="dots"><i></i><i></i><i></i></span> 实时日志</div>
       <div class="term-tabs-static">
-        <div class="term-tab" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">
+        <div
+          class="term-tab"
+          :class="{ active: launcher.activeTab === 'all' }"
+          @click="launcher.activeTab = 'all'"
+        >
           📊 全部
         </div>
       </div>
       <div ref="tabsEl" id="term-tabs" class="term-tabs" @wheel="onWheel">
         <div
-          v-for="svc in services"
+          v-for="svc in launcher.services"
           :key="svc.id"
           class="term-tab"
-          :class="{ active: activeTab === svc.id }"
-          @click="activeTab = svc.id"
+          :class="{ active: launcher.activeTab === svc.id }"
+          @click="launcher.activeTab = svc.id"
         >
           {{ svc.name }}
         </div>
@@ -138,8 +147,13 @@ onMounted(() => {
       <button class="btn btn-sm" @click="clearLog">🗑 清空</button>
     </div>
     <div ref="bodyEl" class="term-body" @scroll="onScroll">
-      <template v-if="displayLogs.length">
-        <div v-for="(e, i) in displayLogs" :key="i" class="log-line" :class="e.stream">
+      <template v-if="launcher.displayLogs.length">
+        <div
+          v-for="(e, i) in launcher.displayLogs"
+          :key="i"
+          class="log-line"
+          :class="e.stream"
+        >
           <span class="lv">{{ e.time }}</span>{{ e.line }}
         </div>
       </template>

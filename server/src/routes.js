@@ -2,9 +2,10 @@
  * REST API 与 SSE 路由
  */
 const express = require('express');
+const pkg = require('../../package.json');
 const { CONFIG_PATH, LOG_DIR } = require('./paths');
-const { loadConfig, saveConfig, cfgVal, logConfigChange } = require('./config');
-const { pushLog, getLogs } = require('./log-store');
+const { loadConfig, saveConfig, cfgVal, logConfigChange, normalizeLogging } = require('./config');
+const { pushLog, getLogs, cleanOldLogs } = require('./log-store');
 const { broadcast, addClient, removeClient } = require('./events');
 const { startService, stopService, getStatus, getStatusSnapshot } = require('./process-manager');
 
@@ -34,6 +35,43 @@ router.get('/config', (req, res) => {
 
 router.get('/meta', (req, res) => {
   res.json({ configPath: CONFIG_PATH, logDir: LOG_DIR });
+});
+
+// ---- 设置（日志策略 / 路径信息） ----
+/** 统一设置响应体，避免两个接口返回结构不一致 */
+function settingsPayload(logging) {
+  return {
+    logging,
+    paths: { configPath: CONFIG_PATH, logDir: LOG_DIR },
+    version: pkg.version,
+  };
+}
+
+router.get('/settings', (req, res) => {
+  const cfg = loadConfig();
+  res.json(settingsPayload(normalizeLogging(cfg.logging)));
+});
+
+// 只更新 logging 字段，不影响服务列表与 rev（避免触发前端配置冲突）
+router.post('/settings', (req, res) => {
+  const body = req.body || {};
+  const cfg = loadConfig();
+  const logging = normalizeLogging({
+    ...normalizeLogging(cfg.logging),
+    ...(body.logging && typeof body.logging === 'object' ? body.logging : {}),
+  });
+  cfg.logging = logging;
+  saveConfig(cfg);
+  if (logging.autoClean) cleanOldLogs(); // 开启自动清理后立即按保留天数执行一次
+  pushLog(
+    'system',
+    'system',
+    logging.autoClean
+      ? `⚙️ 日志策略已更新：自动清理已开启，保留 ${logging.retentionDays} 天`
+      : '⚙️ 日志策略已更新：自动清理已关闭（不会自动删除历史日志）',
+  );
+  broadcast({ type: 'settings-saved' });
+  res.json(settingsPayload(logging));
 });
 
 router.get('/logs', (req, res) => {
