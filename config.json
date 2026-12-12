@@ -56,5 +56,9 @@
       "checked": false
     }
   ],
+  "logging": {
+    "autoClean": false,
+    "retentionDays": 30
+  },
   "rev": 18
 }

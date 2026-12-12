@@ -9,12 +9,13 @@ const path = require('path');
 const express = require('express');
 const { LOG_DIR, WEB_DIST_DIR, CONFIG_PATH } = require('./paths');
 const { localHosts } = require('./ports');
+const { initLogStorage } = require('./log-store');
 const apiRouter = require('./routes');
 
 const HTTP_PORT = 3777; // 管理页面端口
 const INDEX_HTML = path.join(WEB_DIST_DIR, 'index.html');
 
-fs.mkdirSync(LOG_DIR, { recursive: true }); // 确保日志目录存在（与配置文件同级）
+initLogStorage(); // 确保日志目录存在，并清理过期的历史日志
 
 const app = express();
 app.disable('x-powered-by');
