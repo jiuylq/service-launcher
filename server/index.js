@@ -14,6 +14,41 @@ const { createAuth } = require('./core/auth');
 const { localHosts } = require('./core/port-probe');
 const { createApp } = require('./app');
 
+/** 终端显示宽度：中日韩文字、全角符号占 2 列，其余按 1 列（用于对齐控制台输出） */
+function displayWidth(text) {
+  let width = 0;
+  for (const ch of text) width += /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(ch) ? 2 : 1;
+  return width;
+}
+
+/** 在分隔线之间输出启动信息；分隔线按最长一行自动撑开，避免内容超出边框 */
+function printBanner(lines) {
+  const width = Math.max(...lines.map(displayWidth)) + 1;
+  const bar = '='.repeat(width);
+  console.log(bar);
+  for (const line of lines) console.log(line);
+  console.log(bar);
+}
+
+/**
+ * 访问地址：每个局域网地址单独一行，续行缩进与地址起始列对齐，避免挤成一行后换行错位
+ * @param {string[]} lanIps 局域网地址
+ * @param {string} host 监听地址（指定了监听地址时不列出局域网地址）
+ * @returns {string[]}
+ */
+function accessLines(lanIps, host) {
+  const rows = [{ label: '本机访问', url: `http://127.0.0.1:${HTTP_PORT}` }];
+  if (lanIps.length && !host) {
+    lanIps.forEach((ip, index) => rows.push({ label: index === 0 ? '局域网访问' : '', url: `http://${ip}:${HTTP_PORT}` }));
+  }
+  const labelWidth = Math.max(...rows.map((row) => displayWidth(row.label))) + 1; // +1 为冒号
+  const urlColumn = displayWidth('  ➜ ') + labelWidth + 2; // 地址统一从这个显示列开始
+  return rows.map(({ label, url }) => {
+    const head = label ? `  ➜ ${label}:` : '';
+    return `${head}${' '.repeat(urlColumn - displayWidth(head))}${url}`;
+  });
+}
+
 function main() {
   if (!fs.existsSync(PUBLIC_DIR)) {
     console.error(`✗ 找不到前端目录 ${PUBLIC_DIR}，请确认项目文件完整。`);
@@ -52,16 +87,16 @@ function main() {
   });
 
   const server = app.listen(HTTP_PORT, HOST || undefined, () => {
-    const lanIps = localHosts().filter((h) => h !== '127.0.0.1');
-    console.log('==============================================');
-    console.log('  ⚡ Service Launcher 已启动');
-    console.log(`  ➜ 本机访问: http://127.0.0.1:${HTTP_PORT}`);
-    if (lanIps.length && !HOST) console.log(`  ➜ 局域网访问: ${lanIps.map((ip) => `http://${ip}:${HTTP_PORT}`).join('\n')}`);
-    if (auth.isEnabled()) console.log('  ➜ 已启用访问令牌：本机访问免令牌，其他设备访问需在页面输入令牌');
-    console.log(`  ➜ 配置文件: ${CONFIG_PATH}`);
-    console.log(`  ➜ 日志目录: ${LOG_DIR}`);
-    console.log('  ➜ Ctrl+C 退出管理页面（不影响已启动的服务）');
-    console.log('==============================================');
+    // 169.254.* 是系统自动分配的临时地址（不能用于访问），不列出来；地址顺序保持稳定
+    const lanIps = localHosts().filter((ip) => ip !== '127.0.0.1' && !ip.startsWith('169.254.')).sort();
+    printBanner([
+      '  ⚡ Service Launcher 已启动',
+      ...accessLines(lanIps, HOST),
+      ...(auth.isEnabled() ? ['  ➜ 已启用访问令牌：本机访问免令牌，其他设备访问需在页面输入令牌'] : []),
+      `  ➜ 配置文件: ${CONFIG_PATH}`,
+      `  ➜ 日志目录: ${LOG_DIR}`,
+      '  ➜ Ctrl+C 退出管理页面（不影响已启动的服务）',
+    ]);
   });
 
   server.on('error', (err) => {
