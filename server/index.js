@@ -11,6 +11,7 @@ const { EventBus } = require('./core/event-bus');
 const configStore = require('./core/config-store');
 const { createServiceManager } = require('./core/service-manager');
 const { createAuth } = require('./core/auth');
+const { createCors } = require('./core/cors');
 const { localHosts } = require('./core/port-probe');
 const { createApp } = require('./app');
 
@@ -72,6 +73,7 @@ function main() {
   });
   const bus = new EventBus(TIMING.SSE_HEARTBEAT);
   const auth = createAuth(configStore);
+  const cors = createCors(configStore);
   logStore.onLine = (id, entry) => {
     bus.broadcast({ type: 'log', id, stream: entry.stream, line: entry.line, ts: entry.ts });
   };
@@ -83,16 +85,24 @@ function main() {
     bus,
     manager,
     auth,
+    cors,
     meta: { configPath: CONFIG_PATH, logDir: LOG_DIR, port: HTTP_PORT },
   });
 
   const server = app.listen(HTTP_PORT, HOST || undefined, () => {
     // 169.254.* 是系统自动分配的临时地址（不能用于访问），不列出来；地址顺序保持稳定
     const lanIps = localHosts().filter((ip) => ip !== '127.0.0.1' && !ip.startsWith('169.254.')).sort();
+    const enabledKeys = configStore.get().apiKeys.keys.filter((key) => key.enabled).length;
+    const enabledTokens = configStore.get().auth.tokens.filter((token) => token.enabled).length + (configStore.get().auth.token ? 1 : 0);
+    const origins = configStore.get().cors.origins;
     printBanner([
       '  ⚡ Service Launcher 已启动',
       ...accessLines(lanIps, HOST),
-      ...(auth.isEnabled() ? ['  ➜ 已启用访问令牌：本机访问免令牌，其他设备访问需在页面输入令牌'] : []),
+      '  ➜ 接口文档: http://127.0.0.1:' + HTTP_PORT + '/docs/（仅本机可访问）',
+      ...(auth.isEnabled()
+        ? [`  ➜ 访问控制: 已启用（本机免凭证；其他来源需 ${enabledTokens} 个令牌或 ${enabledKeys} 个 API Key）`]
+        : ['  ➜ 访问控制: 未启用（仅限本机或可信网络使用）']),
+      ...(origins.length ? [`  ➜ 跨域白名单: ${origins.join(', ')}`] : []),
       `  ➜ 配置文件: ${CONFIG_PATH}`,
       `  ➜ 日志目录: ${LOG_DIR}`,
       '  ➜ Ctrl+C 退出管理页面（不影响已启动的服务）',

@@ -25,6 +25,7 @@
     </div>
     <div class="header-actions">
       <button class="btn btn-sm btn-icon" id="btn-theme" title="切换白天/黑夜模式">☀️</button>
+      <!-- 访问令牌 / API Key / 接口文档三个入口只对本机开放，由 app.js 在本机访问时动态创建，远程页面的 DOM 里没有它们 -->
       <button class="btn btn-sm" id="btn-refresh" title="重新探测所有端口状态">🔄 刷新状态</button>
       <button class="btn btn-sm" id="btn-config">➕ 新增服务</button>
     </div>
@@ -62,8 +63,11 @@
       <button class="btn btn-sm term-open-dir" title="在资源管理器中打开当前日志所在的文件夹">📂 目录</button>
       <button class="btn btn-sm term-copy" title="复制当前日志">📋 复制</button>
       <button class="btn btn-sm term-clear">🗑 清空</button>
+      <button class="btn btn-sm btn-icon term-collapse" id="btn-term-collapse" title="收起日志面板" aria-expanded="true" aria-controls="term-body" aria-label="收起日志面板">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
     </div>
-    <div class="term-body"><div class="term-empty">等待服务启动后输出日志...</div></div>
+    <div class="term-body" id="term-body"><div class="term-empty">等待服务启动后输出日志...</div></div>
   </section>
 </div>
 
@@ -149,8 +153,8 @@
   <div class="modal login-modal">
     <div class="modal-head"><h2>🔑 需要访问令牌</h2></div>
     <div class="modal-body">
-      <p class="login-tip">管理页面已启用访问令牌。请输入 config.json 中 <code>auth.token</code> 配置的值。</p>
-      <div class="form-group pwd-wrap"><input id="login-token" type="password" placeholder="访问令牌" autocomplete="off">
+      <p class="login-tip">管理页面已启用访问控制。请输入「访问令牌」或「API Key」；登录有效期到期、令牌被吊销后需要重新输入。</p>
+      <div class="form-group pwd-wrap"><input id="login-token" type="password" placeholder="访问令牌 / API Key" autocomplete="off">
         <button class="pwd-toggle" id="login-toggle" type="button" title="显示输入内容" aria-label="显示输入内容">
           <svg class="eye eye-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
           <svg class="eye eye-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>

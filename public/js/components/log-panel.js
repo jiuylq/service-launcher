@@ -10,6 +10,7 @@ const STICK_TO_BOTTOM_DISTANCE = 60; // 距底部小于该距离时自动滚动�
 const MIN_HEIGHT = 140; // 面板最小高度
 const BOTTOM_KEEP = 220; // 拖大面板时距窗口底部至少保留的空间
 const HEIGHT_KEY = 'term-height';
+const COLLAPSED_KEY = 'term-collapsed';
 const EMPTY_INITIAL = '等待服务启动后输出日志...';
 const EMPTY_NONE = '该服务暂无日志';
 
@@ -31,6 +32,7 @@ export function createLogPanel(root, { notify }) {
   let activeTab = ALL_TAB;
   let globalLogDir = ''; // 全局日志目录（未单独配置日志目录的服务使用）
   let configPath = '';
+  let collapsed = storage.get(COLLAPSED_KEY, '0') === '1'; // 面板是否收起（只留头部），状态记忆到 localStorage
 
   /** 面板头部显示当前 tab 对应的日志目录：单个服务单独配置了目录时显示其目录，否则显示全局目录 */
   function updateDirLabel() {
@@ -38,6 +40,16 @@ export function createLogPanel(root, { notify }) {
     const dir = svc && svc.logDir ? svc.logDir : globalLogDir;
     dirEl.textContent = dir ? `📁 日志: ${dir}` : '';
     dirEl.title = [dir ? `日志目录: ${dir}` : '', configPath ? `配置文件: ${configPath}` : ''].filter(Boolean).join('\n');
+  }
+
+  /** 同步收起/展开状态：容器类名、按钮图标方向与无障碍属性 */
+  function syncCollapsed(button) {
+    root.classList.toggle('collapsed', collapsed);
+    if (!button) return;
+    const label = collapsed ? '展开日志面板' : '收起日志面板';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-expanded', String(!collapsed));
   }
 
   /** 距底部很近时视为「贴底」，新日志到达后自动滚动 */
@@ -51,6 +63,7 @@ export function createLogPanel(root, { notify }) {
   }
 
   function appendRow(entry) {
+    if (collapsed) return; // 收起时不渲染 DOM，展开时统一重放，避免隐藏区域越积越多
     $('.term-empty', body)?.remove();
     const row = document.createElement('div');
     row.className = `log-line ${entry.stream}`;
@@ -210,9 +223,24 @@ export function createLogPanel(root, { notify }) {
       }, { passive: false });
     },
 
+    /**
+     * 绑定头部「收起 / 展开」按钮：收起后只保留状态栏，展开时重建当前 tab 的日志
+     * @param {HTMLElement} button 按钮元素
+     */
+    bindCollapse(button) {
+      syncCollapsed(button);
+      button.addEventListener('click', () => {
+        collapsed = !collapsed;
+        storage.set(COLLAPSED_KEY, collapsed ? '1' : '0');
+        syncCollapsed(button);
+        if (collapsed) return;
+        replay();
+        body.scrollTop = body.scrollHeight;
+      });
+    },
+
     /** 顶部拖拽条：按住上下拖动调节面板高度，松手后记忆到 localStorage */
-    bindResize(handle) {
-      const saved = Number.parseInt(storage.get(HEIGHT_KEY, ''), 10);
+    bindResize(handle) {      const saved = Number.parseInt(storage.get(HEIGHT_KEY, ''), 10);
       if (saved >= MIN_HEIGHT) root.style.height = saved + 'px';
 
       handle.addEventListener('pointerdown', (event) => {

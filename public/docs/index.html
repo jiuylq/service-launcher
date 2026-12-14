@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📘 Service Launcher · 接口文档</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%98%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body class="docs-body">
+<div class="bg-orbs"></div>
+
+<header class="docs-header">
+  <div class="docs-brand">
+    <span class="docs-logo">📘</span>
+    <div>
+      <h1>Service Launcher API</h1>
+      <div class="docs-sub" id="docs-sub">接口文档 · OpenAPI</div>
+    </div>
+  </div>
+  <div class="docs-auth">
+    <span class="docs-auth-label" title="凭证只保存在本机浏览器，用于「试一下」">调用凭证</span>
+    <select id="auth-type" title="选择凭证类型">
+      <option value="apiKey">API Key</option>
+      <option value="bearer">访问令牌</option>
+    </select>
+    <input id="auth-value" type="password" placeholder="粘贴凭证（留空则按本机免凭证访问）" autocomplete="off" spellcheck="false">
+    <button class="docs-eye" id="auth-toggle" type="button" title="显示 / 隐藏输入内容" aria-label="显示 / 隐藏输入内容">👁</button>
+  </div>
+  <button class="docs-theme" id="btn-theme" type="button" title="切换白天/黑夜模式">☀️</button>
+  <a class="docs-back" href="../" title="返回管理页面">← 返回管理页面</a>
+</header>
+
+<main class="docs-main">
+  <nav class="docs-nav" id="docs-nav"></nav>
+  <section class="docs-content" id="docs-content">
+    <div class="docs-loading">正在加载接口文档...</div>
+  </section>
+</main>
+
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

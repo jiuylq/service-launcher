@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { CONFIG_PATH, LIMITS } = require('../config/constants');
+const { CONFIG_PATH, LIMITS, AUTH } = require('../config/constants');
 const { ApiError } = require('../utils/errors.js');
 
 const TYPE_SERVICE = 'service';
@@ -58,9 +58,104 @@ function toInteger(value, fallback, min, max, label) {
   return num;
 }
 
-/** 规范化访问令牌配置：未配置或为空字符串表示不启用 */
+/**
+ * 规范化访问令牌配置
+ * - token：向后兼容旧配置里的单令牌，没有有效期，只能手工改 config.json 或清除
+ * - tokens：页面创建的令牌，每把可以设置登录有效期
+ * @param {*} raw 原始配置
+ * @returns {{token: string, tokens: Object[]}}
+ */
 function normalizeAuth(raw) {
-  return { token: raw && typeof raw.token === 'string' ? raw.token.trim() : '' };
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return {
+    token: typeof source.token === 'string' ? source.token.trim() : '',
+    tokens: normalizeTokens(source.tokens),
+  };
+}
+
+/**
+ * 规范化访问令牌列表：只保留结构完整的记录；配置里不会出现令牌明文
+ * @param {*} raw 原始配置
+ * @returns {Object[]}
+ */
+function normalizeTokens(raw) {
+  const tokens = [];
+  for (const item of Array.isArray(raw) ? raw : []) {
+    const id = text(item && item.id);
+    const hash = text(item && item.hash);
+    const cookie = text(item && item.cookie);
+    if (!id || !HEX64_RE.test(hash) || !HEX64_RE.test(cookie)) {
+      console.warn('[config] 已忽略结构不完整的访问令牌记录（缺少 id/hash/cookie）');
+      continue;
+    }
+    tokens.push({
+      id,
+      name: (text(item.name) || '未命名').slice(0, LIMITS.TOKEN_NAME_MAX),
+      prefix: text(item.prefix),
+      hash,
+      cookie,
+      enabled: item.enabled !== false,
+      ttlDays: toInteger(item.ttlDays, 0, 0, AUTH.TTL_MAX_DAYS, '登录有效期'),
+      createdAt: text(item.createdAt),
+    });
+  }
+  return tokens;
+}
+
+/**
+ * 规范化 CORS 白名单：只接受 http/https 来源或 "*"，非法项跳过并告警
+ * @param {*} raw 原始配置
+ * @returns {{origins: string[]}}
+ */
+function normalizeCors(raw) {
+  const origins = [];
+  for (const item of Array.isArray(raw && raw.origins) ? raw.origins : []) {
+    const value = text(item);
+    if (!value) continue;
+    if (value === '*') {
+      origins.push('*');
+      continue;
+    }
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('协议必须是 http/https');
+      origins.push(url.origin); // 统一成 协议://主机:端口 的形式
+    } catch (e) {
+      console.warn(`[config] 已忽略非法的 CORS 来源「${value}」: ${e.message}`);
+    }
+  }
+  return { origins: [...new Set(origins)] };
+}
+
+/** 十六进制 sha256 摘要 */
+const HEX64_RE = /^[0-9a-f]{64}$/i;
+
+/**
+ * 规范化 API Key 列表：只保留结构完整的记录；配置里不会出现密钥明文
+ * @param {*} raw 原始配置
+ * @returns {{keys: Object[]}}
+ */
+function normalizeApiKeys(raw) {
+  const keys = [];
+  for (const item of Array.isArray(raw && raw.keys) ? raw.keys : []) {
+    const id = text(item && item.id);
+    const hash = text(item && item.hash);
+    const cookie = text(item && item.cookie);
+    if (!id || !HEX64_RE.test(hash) || !HEX64_RE.test(cookie)) {
+      console.warn('[config] 已忽略结构不完整的 API Key 记录（缺少 id/hash/cookie）');
+      continue;
+    }
+    keys.push({
+      id,
+      name: (text(item.name) || '未命名').slice(0, LIMITS.API_KEY_NAME_MAX),
+      prefix: text(item.prefix),
+      hash,
+      cookie,
+      enabled: item.enabled !== false,
+      createdAt: text(item.createdAt),
+    });
+  }
+  return { keys };
 }
 
 /**
@@ -132,6 +227,8 @@ function normalizeConfig(raw) {
     services,
     rev: Number.isInteger(cfg.rev) ? cfg.rev : 1,
     auth: normalizeAuth(cfg.auth),
+    cors: normalizeCors(cfg.cors),
+    apiKeys: normalizeApiKeys(cfg.apiKeys),
   };
 }
 
@@ -141,15 +238,15 @@ function readFresh() {
   try {
     raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
   } catch (e) {
-    if (e.code === 'ENOENT') return { services: [], rev: 1, auth: { token: '' } };
+    if (e.code === 'ENOENT') return { services: [], rev: 1, auth: { token: '', tokens: [] }, cors: { origins: [] }, apiKeys: { keys: [] } };
     throw new Error(`config.json 读取失败: ${e.message}`);
   }
   return normalizeConfig(raw);
 }
 
 /**
- * 读取完整配置（含访问令牌），仅供后端内部使用
- * @returns {{rev: number, services: Array, auth: {token: string}}} 注意：返回的是缓存对象，调用方不得修改
+ * 读取完整配置（含访问令牌、API Key 与 CORS 白名单），仅供后端内部使用
+ * @returns {{rev: number, services: Array, auth: {token: string, tokens: Object[]}, cors: {origins: string[]}, apiKeys: {keys: Object[]}}} 注意：返回的是缓存对象，调用方不得修改
  */
 function get() {
   const key = fileKey();
@@ -159,9 +256,9 @@ function get() {
   return cfg;
 }
 
-/** @returns {Object} 可返回给页面的配置（不包含访问令牌） */
+/** @returns {Object} 可返回给页面的配置（不包含访问令牌、API Key 与 CORS 白名单） */
 function getPublic() {
-  const { auth, ...rest } = get();
+  const { auth, apiKeys, cors, ...rest } = get();
   return rest;
 }
 

@@ -11,6 +11,7 @@ export function createLoginDialog(mask) {
   const toggle = mask.querySelector('#login-toggle');
   let resolver = null; // 登录框关闭时兑现的 Promise
   let busy = false;
+  let lastMaxAge = 0; // 上次登录成功时的登录态保留秒数（0 表示未启用或未知）
 
   function setError(message) {
     errorEl.textContent = message;
@@ -49,7 +50,8 @@ export function createLoginDialog(mask) {
     button.textContent = '验证中...';
     setError('');
     try {
-      await apiPost('/api/auth/login', { token });
+      const result = await apiPost('/api/auth/login', { token });
+      lastMaxAge = result && Number.isFinite(result.maxAge) ? result.maxAge : 0;
       close();
     } catch (err) {
       setError((err && err.message) || '登录失败，请重试');
@@ -76,6 +78,9 @@ export function createLoginDialog(mask) {
 
   return {
     isOpen: () => mask.classList.contains('open'),
+
+    /** @returns {number} 上次登录成功的登录态保留秒数（用于安排「到期重新登录」） */
+    getLastMaxAge: () => lastMaxAge,
 
     /**
      * 打开登录框；传入令牌时自动提交（用于 ?token= 直接登录）

@@ -10,6 +10,9 @@ import { createLogPanel } from './components/log-panel.js';
 import { createServiceForm } from './components/service-form.js';
 import { createOverlay } from './components/overlay.js';
 import { createLoginDialog } from './components/login-dialog.js';
+import { createApiKeysDialog } from './components/api-keys-dialog.js';
+import { createTokenDialog } from './components/token-dialog.js';
+import { mountAdminModals } from './components/admin-modals.js';
 import { createSession } from './core/session.js';
 
 const STATUS_REFRESH_DELAY = { start: 4500, stop: 5000, restart: 5000 }; // 启停后延迟做一次完整端口探活，校准端口徽标
@@ -30,6 +33,9 @@ async function bootstrap() {
   const addDrawer = createOverlay($('#drawer-mask'), $('#drawer'));
   const editModal = createOverlay($('#modal-mask'), $('#modal'), { onClose: () => { editingId = null; } });
   const cards = createServiceCards($('#cards'), { onAction: handleCardAction });
+
+  // 本机专属工具（访问令牌 / API Key / 接口文档）：只有本机访问时才创建，远程页面连元素都不存在
+  let localTools = null;
 
   // 访问令牌登录弹窗；登录态由后端下发的 Cookie 维护，页面本身不保存令牌
   const login = createLoginDialog($('#login-mask'));
@@ -257,6 +263,16 @@ async function bootstrap() {
         })
         .catch(() => {});
     },
+    'apikeys-changed'() {
+      // Key 变更会改动配置版本号：同步一次 rev，避免之后保存服务报 409；弹窗打开时顺带刷新列表
+      reloadConfig().catch(() => {});
+      if (localTools?.apiKeysOverlay.isOpen()) localTools.apiKeys.refresh();
+    },
+    'auth-changed'() {
+      // 令牌变更同样会改动 rev；本机正在管理令牌时同步列表
+      reloadConfig().catch(() => {});
+      if (localTools?.tokensOverlay.isOpen()) localTools.tokens.refresh();
+    },
     onOpen(reconnected) {
       if (reconnected) refreshStatus(true); // 断线重连后补一次状态，弥补断线期间的变更
     },
@@ -267,6 +283,58 @@ async function bootstrap() {
     },
   });
 
+  /** 生成一个顶栏按钮（本机专属入口用） */
+  function headerButton(id, text, title) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = id;
+    button.className = 'btn btn-sm';
+    button.textContent = text;
+    button.title = title;
+    return button;
+  }
+
+  /**
+   * 创建本机专属入口：访问令牌、API Key、接口文档
+   * 只有确认请求来自本机时才创建这些元素；远程页面既看不到也拿不到，控制台里也删不出一个不存在的按钮
+   */
+  function installLocalTools() {
+    if (localTools) return;
+    // 弹窗 HTML 也只在此时注入：远程页面的 DOM 里没有这两个管理弹窗
+    const { tokensMask, apiKeysMask } = mountAdminModals();
+    const tokensOverlay = createOverlay(tokensMask, $('#tokens-modal'));
+    const tokens = createTokenDialog(tokensMask, { notify: toast, refreshConfig: () => reloadConfig().catch(() => {}) });
+    const apiKeysOverlay = createOverlay(apiKeysMask, $('#apikeys-modal'));
+    const apiKeys = createApiKeysDialog(apiKeysMask, { notify: toast, refreshConfig: () => reloadConfig().catch(() => {}) });
+
+    const tokensButton = headerButton('btn-tokens', '🔐 访问令牌', '管理其他设备登录用的访问令牌（仅本机可用）');
+    tokensButton.addEventListener('click', () => {
+      tokensOverlay.open();
+      tokens.open();
+    });
+
+    const docsLink = document.createElement('a');
+    docsLink.id = 'btn-docs';
+    docsLink.className = 'btn btn-sm';
+    docsLink.href = 'docs/';
+    docsLink.target = '_blank';
+    docsLink.rel = 'noopener';
+    docsLink.textContent = '📘 接口文档';
+    docsLink.title = '查看接口文档（OpenAPI），可直接在线调试（仅本机可用）';
+
+    const keysButton = headerButton('btn-apikeys', '🔑 API Key', '管理第三方程序调用接口用的 API Key（仅本机可用）');
+    keysButton.addEventListener('click', () => {
+      apiKeysOverlay.open();
+      apiKeys.open();
+    });
+
+    // 插在「刷新状态」之前，保持顶栏顺序：主题 · 令牌 · 文档 · Key · 刷新 · 新增
+    const anchor = $('#btn-refresh');
+    for (const element of [tokensButton, docsLink, keysButton]) anchor.parentNode.insertBefore(element, anchor);
+
+    localTools = { tokensOverlay, tokens, apiKeysOverlay, apiKeys };
+  }
+
   /* ---------- 页面事件绑定 ---------- */
   initTheme($('#btn-theme'));
   $('#btn-refresh').addEventListener('click', (event) => refreshStatus(false, event.currentTarget));
@@ -275,6 +343,7 @@ async function bootstrap() {
   logPanel.bindActions($('.term-copy'), $('.term-clear'));
   logPanel.bindFolderButton($('.term-open-dir'), openLogFolder);
   logPanel.bindTabWheel();
+  logPanel.bindCollapse($('#btn-term-collapse'));
   logPanel.bindResize($('.term-resize'));
 
   // 类型筛选 tab 切换：按类型过滤卡片
@@ -368,7 +437,10 @@ async function bootstrap() {
   logPanel.load(logsById);
   await refreshStatus(true);
   apiGet('/api/meta')
-    .then((meta) => logPanel.setMeta(meta))
+    .then((meta) => {
+      if (meta.local === true) installLocalTools(); // 远程访问不创建这些入口
+      logPanel.setMeta(meta);
+    })
     .catch(() => {});
 }
 

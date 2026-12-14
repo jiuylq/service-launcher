@@ -1,18 +1,14 @@
 'use strict';
 
-const crypto = require('crypto');
 const { AUTH } = require('../config/constants');
+const { digest, sameDigest, cookieDigest } = require('./api-keys');
+const { match: matchToken, cookieMaxAge } = require('./tokens');
+const { isSameOrigin } = require('../utils/origin');
 
-/** 允许免令牌访问的 Host（配合回环地址判断，同时用于防御 DNS 重绑定） */
+/** 允许免凭证访问的 Host（配合回环地址判断，同时用于防御 DNS 重绑定） */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** 定长比较，避免通过响应时间差异推测令牌 */
-function safeEqual(a, b) {
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
 
 /** 是否为回环地址（兼容 IPv4 映射地址 ::ffff:127.0.0.1） */
 function isLoopback(address) {
@@ -36,98 +32,122 @@ function parseCookies(header) {
   return cookies;
 }
 
+/** @returns {string} Authorization: Bearer 后的凭证；不存在时返回空串 */
+function bearerOf(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+}
+
 /**
- * 访问控制：config.json 的 auth.token 非空时启用
- * - 本机访问（回环地址 + 本机 Host）免令牌
- * - 其他访问需要携带令牌：登录后的 Cookie，或请求头 Authorization: Bearer <token>
+ * 访问控制：配置了页面令牌（旧配置的 auth.token，或页面创建的令牌）或任意一把启用中的 API Key 时生效
+ * - 本机访问（回环地址 + 本机 Host）免凭证
+ * - 其他访问需要携带凭证：登录 Cookie（仅同源）、Authorization: Bearer 令牌、或 X-API-Key / Bearer API Key
+ * - 跨域来源的限制由 CORS 中间件负责，这里只做身份判断
  * @param {import('./config-store')} configStore 配置存储
  */
 function createAuth(configStore) {
   let failures = 0; // 连续登录失败次数
   let lockedUntil = 0; // 锁定截止时间
 
-  /** @returns {string} 已配置的令牌；空字符串表示未启用 */
-  function token() {
-    return configStore.get().auth.token;
-  }
+  const config = () => configStore.get();
+  const legacyToken = () => config().auth.token;
+  const tokens = () => config().auth.tokens || [];
+  const activeKeys = () => (config().apiKeys.keys || []).filter((key) => key.enabled);
+  const activeTokens = () => tokens().filter((token) => token.enabled);
 
-  /** Cookie 中保存的是令牌的哈希值，不直接保存令牌明文 */
-  function cookieHash(value) {
-    return sha256('sl-cookie:' + value);
-  }
-
+  /** @returns {boolean} 是否开启了访问控制（有令牌记录或 Key 记录就算开启，全部吊销也不会自动放开） */
   function isEnabled() {
-    return token() !== '';
+    return legacyToken() !== '' || tokens().length > 0 || activeKeys().length > 0;
   }
 
-  /** 是否为本机访问：请求来自回环地址，且 Host 是本机地址 */
+  /** @returns {boolean} 是否为本机访问：请求来自回环地址，且 Host 是本机地址 */
   function isLocalRequest(req) {
     if (!isLoopback(req.socket && req.socket.remoteAddress)) return false;
     const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
     return LOCAL_HOSTS.has(host);
   }
 
-  function isAuthorized(req, expected) {
-    const header = req.headers.authorization || '';
-    if (header.startsWith('Bearer ') && safeEqual(sha256(header.slice(7)), sha256(expected))) return true;
-    const cookie = parseCookies(req.headers.cookie)[AUTH.COOKIE_NAME];
-    if (!cookie || !/^[0-9a-f]+$/i.test(cookie)) return false;
-    const given = Buffer.from(cookie, 'hex');
-    return safeEqual(given, cookieHash(expected));
-  }
-
   /**
-   * 校验登录令牌；连续失败多次后暂时锁定
-   * @param {*} value 提交的令牌
-   * @returns {Promise<{ok: boolean, enabled: boolean}>}
+   * 解析凭证对应的登录信息
+   * @param {string} credential 提交的令牌或 API Key
+   * @returns {{cookie: string, maxAge: number}|null} 命中时返回 Cookie 值与保留时长（秒）
    */
-  async function login(value) {
-    const expected = token();
-    if (!expected) return { ok: true, enabled: false }; // 未启用令牌时无需登录
-    if (Date.now() < lockedUntil) return { ok: false, enabled: true, locked: true };
-
-    const ok = typeof value === 'string' && safeEqual(sha256(value), sha256(expected));
-    if (!ok) {
-      failures += 1;
-      if (failures >= AUTH.MAX_FAILURES) lockedUntil = Date.now() + AUTH.LOCK_MS;
-      await sleep(AUTH.FAILURE_DELAY);
-    } else {
-      failures = 0;
+  function credentialMatch(credential) {
+    const expected = legacyToken();
+    if (expected !== '' && sameDigest(digest(credential), digest(expected))) {
+      return { cookie: cookieDigest(credential).toString('hex'), maxAge: AUTH.COOKIE_MAX_AGE };
     }
-    return { ok, enabled: true };
+    const token = matchToken(credential, activeTokens());
+    if (token) return { cookie: token.cookie, maxAge: cookieMaxAge(token) };
+    const key = activeKeys().find((item) => sameDigest(digest(credential), Buffer.from(item.hash, 'hex')));
+    if (key) return { cookie: key.cookie, maxAge: AUTH.COOKIE_MAX_AGE };
+    return null;
   }
 
-  /** @returns {string} 登录成功后下发的 Set-Cookie 值 */
-  function cookie(value) {
-    const attrs = `Path=/; Max-Age=${AUTH.COOKIE_MAX_AGE}; HttpOnly; SameSite=Strict`;
-    return `${AUTH.COOKIE_NAME}=${cookieHash(value).toString('hex')}; ${attrs}`;
+  /** Cookie 里保存的是凭证的哈希：旧令牌、页面令牌或 API Key 都算有效（被吊销的立即失效） */
+  function validCookie(value) {
+    if (!/^[0-9a-f]{64}$/i.test(String(value || ''))) return false;
+    const given = Buffer.from(value, 'hex');
+    if (legacyToken() !== '' && sameDigest(given, cookieDigest(legacyToken()))) return true;
+    return activeTokens().some((token) => sameDigest(given, Buffer.from(token.cookie, 'hex')))
+      || activeKeys().some((key) => sameDigest(given, Buffer.from(key.cookie, 'hex')));
   }
 
   /** API 访问控制中间件 */
   function middleware(req, res, next) {
-    const expected = token();
-    if (!expected) return next(); // 未启用访问令牌
+    if (!isEnabled()) return next(); // 未配置任何凭证
+    if (isLocalRequest(req)) return next();
 
-    // 已启用令牌时拒绝跨站请求：带 Origin 的请求必须与当前 Host 同源
+    const headerCredential = String(req.headers['x-api-key'] || '').trim() || bearerOf(req);
+    if (headerCredential && credentialMatch(headerCredential)) return next();
+
+    // 登录 Cookie 只接受到同源请求，避免其他站点借用浏览器里的登录态（CSRF）
     const origin = req.headers.origin;
-    if (origin) {
-      let sameOrigin = false;
-      try {
-        sameOrigin = new URL(origin).host === req.headers.host;
-      } catch (e) {
-        sameOrigin = false;
-      }
-      if (!sameOrigin) {
-        res.status(403).json({ error: '已拒绝跨站请求', code: 'forbidden' });
-        return;
-      }
-    }
+    const sameOrigin = !origin || isSameOrigin(origin, req.headers.host);
+    if (sameOrigin && validCookie(parseCookies(req.headers.cookie)[AUTH.COOKIE_NAME])) return next();
 
-    if (isLocalRequest(req) || isAuthorized(req, expected)) return next();
-    res.status(401).json({ error: '需要访问令牌', code: 'unauthorized' });
+    res.status(401).json({ error: '需要访问令牌或 API Key', code: 'unauthorized' });
   }
 
-  return { middleware, login, cookie, isEnabled };
+  /** 仅本机可用的功能（令牌管理、API Key 管理、接口文档） */
+  function localOnly(req, res, next) {
+    if (isLocalRequest(req)) return next();
+    res.status(403).json({ error: '该功能仅限本机访问（127.0.0.1 / localhost）', code: 'local_only' });
+  }
+
+  /**
+   * 校验登录凭证（令牌或 API Key）；连续失败多次后暂时锁定
+   * @param {string} value 提交的凭证
+   * @returns {Promise<{ok: boolean, enabled: boolean, locked?: boolean, cookie?: string, maxAge?: number}>} maxAge 为登录态保留秒数
+   */
+  async function login(value) {
+    if (!isEnabled()) return { ok: true, enabled: false };
+    if (Date.now() < lockedUntil) return { ok: false, enabled: true, locked: true };
+
+    const hit = credentialMatch(value);
+    if (hit) {
+      failures = 0;
+      return { ok: true, enabled: true, cookie: hit.cookie, maxAge: hit.maxAge };
+    }
+
+    failures += 1;
+    if (failures >= AUTH.MAX_FAILURES) lockedUntil = Date.now() + AUTH.LOCK_MS;
+    await sleep(AUTH.FAILURE_DELAY);
+    return { ok: false, enabled: true };
+  }
+
+  /**
+   * 生成登录成功的 Set-Cookie
+   * @param {string} cookieValue 凭证哈希（十六进制）
+   * @param {number} [maxAge] 保留秒数，默认 30 天
+   * @returns {string}
+   */
+  function cookie(cookieValue, maxAge = AUTH.COOKIE_MAX_AGE) {
+    const attrs = `Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict`;
+    return `${AUTH.COOKIE_NAME}=${cookieValue}; ${attrs}`;
+  }
+
+  return { middleware, localOnly, login, cookie, isEnabled, isLocalRequest };
 }
 
 module.exports = { createAuth };

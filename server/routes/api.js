@@ -5,6 +5,10 @@ const { ApiError } = require('../utils/errors');
 const { normalizeService, assertRevision, getPublic } = require('../core/config-store');
 const { describeChange, describeDelete } = require('../core/config-diff');
 const { openFolder } = require('../utils/windows');
+const { generateKey, createRecord, publicView } = require('../core/api-keys');
+const { generateToken, createRecord: createTokenRecord, publicView: tokenView, cookieMaxAge } = require('../core/tokens');
+const { LIMITS, AUTH } = require('../config/constants');
+const { buildSpec } = require('../docs/openapi');
 
 /** 让 async 路由的异常进入 Express 错误处理链 */
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -30,27 +34,145 @@ function createApiRouter({ configStore, logStore, bus, manager, auth, meta }) {
   const findService = (id) => configStore.get().services.find((s) => s.id === id) || null;
   let batchRunning = false; // 同一时间只允许一个批量启动任务，避免两次点击互相穿插
 
+  // 接口文档属于本机运维信息：只允许本机查看，避免局域网上的使用者拿到接口清单
+  router.get('/openapi.json', auth.localOnly, (req, res) => {
+    res.json(buildSpec(meta));
+  });
+
   // 登录接口必须在访问控制之前注册；未启用访问令牌时直接放行
   router.post('/auth/login', asyncRoute(async (req, res) => {
-    const token = req.body ? req.body.token : null;
-    const result = await auth.login(token);
+    const body = req.body || {};
+    // token 与 apiKey 二选一：页面令牌用于浏览器登录，API Key 让第三方程序也能拿到登录态
+    const credential = typeof body.token === 'string' && body.token.trim()
+      ? body.token.trim()
+      : (typeof body.apiKey === 'string' ? body.apiKey.trim() : '');
+    const result = await auth.login(credential);
     if (!result.ok) {
       if (result.locked) throw new ApiError(429, '尝试次数过多，请稍后再试');
-      throw new ApiError(401, '访问令牌不正确');
+      throw new ApiError(401, '访问令牌或 API Key 不正确');
     }
-    if (result.enabled) res.setHeader('Set-Cookie', auth.cookie(token)); // 登录态写入 HttpOnly Cookie
-    res.json({ ok: true });
+    if (result.cookie) res.setHeader('Set-Cookie', auth.cookie(result.cookie, result.maxAge)); // 登录态写入 HttpOnly Cookie
+    res.json({ ok: true, maxAge: result.maxAge || 0 }); // maxAge 用于前端安排「到期重新登录」的提示
   }));
 
   router.use(auth.middleware);
+
+  // 令牌与 API Key 管理、接口文档都只对本机开放，防止局域网上的使用者自行增删凭证
+  router.use(['/tokens', '/apikeys'], auth.localOnly);
 
   router.get('/health', (req, res) => {
     res.json({ ok: true, uptime: Math.round(process.uptime()) });
   });
 
   router.get('/meta', (req, res) => {
-    res.json(meta);
+    res.json({ ...meta, local: auth.isLocalRequest(req) });
   });
+
+  /* ---------- 访问令牌管理：页面登录用，支持多把与登录有效期 ---------- */
+
+  router.get('/tokens', (req, res) => {
+    const { auth: authCfg } = configStore.get();
+    res.json({
+      legacy: { configured: authCfg.token !== '' },
+      ttlOptions: AUTH.TTL_OPTIONS,
+      tokens: tokenView(authCfg.tokens),
+    });
+  });
+
+  // 新建：返回完整令牌，且只返回这一次；配置里只保留哈希
+  router.post('/tokens/create', asyncRoute(async (req, res) => {
+    const body = req.body || {};
+    const rawName = typeof body.name === 'string' ? body.name.trim() : '';
+    const name = (rawName || '未命名').slice(0, LIMITS.TOKEN_NAME_MAX);
+    const ttlDays = body.ttlDays === undefined || body.ttlDays === null ? 0 : Number(body.ttlDays);
+    if (!Number.isInteger(ttlDays) || ttlDays < 0 || ttlDays > AUTH.TTL_MAX_DAYS) {
+      throw ApiError.badRequest(`登录有效期只能是 0–${AUTH.TTL_MAX_DAYS} 之间的整数天（0 表示永久）`);
+    }
+    const token = generateToken();
+    const record = createTokenRecord(token, name, ttlDays);
+    configStore.update((draft) => {
+      draft.auth.tokens = [...draft.auth.tokens, record];
+    });
+    bus.broadcast({ type: 'auth-changed' });
+    res.json({
+      token,
+      record: tokenView([record])[0],
+      maxAge: cookieMaxAge(record),
+    });
+  }));
+
+  // 吊销 / 恢复：吊销后该令牌立即失效，用它登录的浏览器也需要重新登录
+  router.post('/tokens/toggle', asyncRoute(async (req, res) => {
+    const { id, enabled } = req.body || {};
+    if (typeof id !== 'string' || !id) throw ApiError.badRequest('id 不能为空');
+    const target = configStore.get().auth.tokens.find((token) => token.id === id);
+    if (!target) throw ApiError.notFound('访问令牌不存在');
+    configStore.update((draft) => {
+      const token = draft.auth.tokens.find((item) => item.id === id);
+      if (token) token.enabled = enabled !== false;
+    });
+    bus.broadcast({ type: 'auth-changed' });
+    res.json({ ok: true, record: tokenView([{ ...target, enabled: enabled !== false }])[0] });
+  }));
+
+  // 删除：清理不再使用的令牌记录（吊销后才建议删除，页面里会提示）
+  router.post('/tokens/delete', asyncRoute(async (req, res) => {
+    const { id } = req.body || {};
+    if (typeof id !== 'string' || !id) throw ApiError.badRequest('id 不能为空');
+    const exists = configStore.get().auth.tokens.some((token) => token.id === id);
+    if (!exists) throw ApiError.notFound('访问令牌不存在');
+    configStore.update((draft) => {
+      draft.auth.tokens = draft.auth.tokens.filter((token) => token.id !== id);
+    });
+    bus.broadcast({ type: 'auth-changed' });
+    res.json({ ok: true });
+  }));
+
+  // 清除 config.json 旧配置里的单令牌（令牌改为在页面管理后可以清掉，保留 Key 不受影响）
+  router.post('/tokens/legacy/clear', asyncRoute(async (req, res) => {
+    configStore.update((draft) => {
+      draft.auth.token = '';
+    });
+    bus.broadcast({ type: 'auth-changed' });
+    res.json({ ok: true });
+  }));
+
+  /* ---------- API Key 管理（给第三方程序调用接口用，与页面登录互相独立） ---------- */
+
+  router.get('/apikeys', (req, res) => {
+    const { apiKeys, auth: authCfg } = configStore.get();
+    res.json({
+      tokenEnabled: authCfg.token !== '' || authCfg.tokens.length > 0,
+      keys: publicView(apiKeys.keys),
+    });
+  });
+
+  // 新建：返回完整 Key，且只返回这一次；配置里只保留哈希
+  router.post('/apikeys/create', asyncRoute(async (req, res) => {
+    const rawName = req.body && typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const name = (rawName || '未命名').slice(0, LIMITS.API_KEY_NAME_MAX);
+    const key = generateKey();
+    const record = createRecord(key, name);
+    configStore.update((draft) => {
+      draft.apiKeys = { ...draft.apiKeys, keys: [...draft.apiKeys.keys, record] };
+    });
+    bus.broadcast({ type: 'apikeys-changed' });
+    res.json({ key, record: publicView([record])[0] });
+  }));
+
+  // 吊销 / 恢复：吊销后该 Key 立即失效（已登录的浏览器也会随之失效）
+  router.post('/apikeys/toggle', asyncRoute(async (req, res) => {
+    const { id, enabled } = req.body || {};
+    if (typeof id !== 'string' || !id) throw ApiError.badRequest('id 不能为空');
+    const target = configStore.get().apiKeys.keys.find((key) => key.id === id);
+    if (!target) throw ApiError.notFound('API Key 不存在');
+    configStore.update((draft) => {
+      const key = draft.apiKeys.keys.find((item) => item.id === id);
+      if (key) key.enabled = enabled !== false;
+    });
+    bus.broadcast({ type: 'apikeys-changed' });
+    res.json({ ok: true, record: publicView([{ ...target, enabled: enabled !== false }])[0] });
+  }));
 
   router.get('/config', (req, res) => {
     res.json(getPublic()); // 不向页面返回访问令牌
