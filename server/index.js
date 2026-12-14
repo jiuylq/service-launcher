@@ -56,7 +56,7 @@ function main() {
     console.log('==============================================');
     console.log('  ⚡ Service Launcher 已启动');
     console.log(`  ➜ 本机访问: http://127.0.0.1:${HTTP_PORT}`);
-    if (lanIps.length && !HOST) console.log(`  ➜ 局域网访问: ${lanIps.map((ip) => `http://${ip}:${HTTP_PORT}`).join(' 或 ')}`);
+    if (lanIps.length && !HOST) console.log(`  ➜ 局域网访问: ${lanIps.map((ip) => `http://${ip}:${HTTP_PORT}`).join('\n')}`);
     if (auth.isEnabled()) console.log('  ➜ 已启用访问令牌：本机访问免令牌，其他设备访问需在页面输入令牌');
     console.log(`  ➜ 配置文件: ${CONFIG_PATH}`);
     console.log(`  ➜ 日志目录: ${LOG_DIR}`);

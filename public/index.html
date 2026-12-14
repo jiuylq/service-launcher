@@ -92,8 +92,8 @@
       <div class="form-group" data-field-group="port"><label>监听端口（选填，用于启动前检查与就绪判断）</label><input data-field="port" placeholder="如: 5666" type="number"></div>
       <div class="form-group" data-field-group="stopCommand"><label>停止命令（选填，如 npx -y whistle stop / nginx.exe -s stop）</label><input data-field="stopCommand" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
       <div class="form-row">
-        <div class="form-group"><label>启动顺序（越小越先，相同则同时启动）</label><input data-field="order" type="number" min="0" max="9999" placeholder="0"></div>
-        <div class="form-group"><label>启动延迟（秒）</label><input data-field="delay" type="number" min="0" max="3600" placeholder="0"></div>
+        <div class="form-group"><label title="越小越先启动，数值相同的服务同时启动">启动顺序</label><input data-field="order" type="number" min="0" max="9999" placeholder="0，越小越先" title="越小越先启动，数值相同的服务同时启动"></div>
+        <div class="form-group"><label title="该服务在它所在的那一组开始后，额外等待的秒数">启动延迟（秒）</label><input data-field="delay" type="number" min="0" max="3600" placeholder="0" title="该服务在它所在的那一组开始后，额外等待的秒数"></div>
       </div>
       <div class="form-group"><label>日志目录（选填，须为绝对路径）</label><input data-field="logDir" placeholder="留空则使用全局日志目录，如: D:\Logs\my-service"></div>
       <div class="form-group"><label>日志文件名（选填）</label><input data-field="logFile" placeholder="留空则使用 服务id.log；可填 my-service 或 my-service.log"></div>
@@ -130,8 +130,8 @@
         <div class="form-group" data-field-group="port"><label>监听端口（选填）</label><input data-field="port" type="number"></div>
         <div class="form-group" data-field-group="stopCommand"><label>停止命令（选填，留空走默认停止策略）</label><input data-field="stopCommand" placeholder="留空则默认: taskkill 强杀进程树 + 按端口定位兜底"></div>
       <div class="form-row">
-        <div class="form-group"><label>启动顺序（越小越先，相同则同时启动）</label><input data-field="order" type="number" min="0" max="9999" placeholder="0"></div>
-        <div class="form-group"><label>启动延迟（秒）</label><input data-field="delay" type="number" min="0" max="3600" placeholder="0"></div>
+        <div class="form-group"><label title="越小越先启动，数值相同的服务同时启动">启动顺序</label><input data-field="order" type="number" min="0" max="9999" placeholder="0，越小越先" title="越小越先启动，数值相同的服务同时启动"></div>
+        <div class="form-group"><label title="该服务在它所在的那一组开始后，额外等待的秒数">启动延迟（秒）</label><input data-field="delay" type="number" min="0" max="3600" placeholder="0" title="该服务在它所在的那一组开始后，额外等待的秒数"></div>
       </div>
       <div class="form-group"><label>日志目录（选填，须为绝对路径）</label><input data-field="logDir" placeholder="留空则使用全局日志目录"></div>
       <div class="form-group"><label>日志文件名（选填）</label><input data-field="logFile" placeholder="留空则使用 服务id.log"></div>

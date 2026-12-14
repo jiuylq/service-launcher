@@ -137,18 +137,22 @@ body.light .drawer { background: rgba(255, 255, 255, 0.97); }
 
 /* ============ 编辑服务弹窗 ============ */
 .modal-mask { z-index: 60; display: grid; place-items: center; transition: opacity 0.25s; }
+/* 弹窗为纵向弹性布局：标题栏与底部按钮固定不动，只有中间内容区滚动 */
 .modal {
-  width: 470px; max-height: 84vh; overflow-y: auto; background: rgba(13, 17, 30, 0.98);
+  width: 470px; max-height: 84vh; display: flex; flex-direction: column; overflow: hidden;
+  background: rgba(13, 17, 30, 0.98);
   border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
   transform: translateY(18px) scale(0.96); transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 body.light .modal { background: #ffffff; }
-.modal::-webkit-scrollbar { width: 8px; }
-.modal::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+.modal-head, .modal-foot { flex: none; }
 .modal-mask.open .modal { transform: none; }
 .modal-head { display: flex; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-body { padding: 18px 22px; }
+.modal-body { flex: 1 1 auto; min-height: 0; padding: 18px 22px; overflow-y: auto; }
+.modal-body::-webkit-scrollbar { width: 8px; }
+.modal-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+body.light .modal-body::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.18); }
 
 /* 访问令牌登录弹窗 */
 .login-modal { width: 400px; }
@@ -175,7 +179,7 @@ body.light .pwd-toggle:hover { background: rgba(15, 23, 42, 0.07); }
 .form-group { margin-bottom: 13px; }
 .form-group[hidden] { display: none; }
 .form-row { display: flex; gap: 10px; }
-.form-row .form-group { flex: 1; min-width: 0; }
+.form-row .form-group { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; } /* 标签行数不同时，输入框仍按底部对齐 */
 .form-group label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; font-weight: 500; }
 .form-group input {
   width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);
