@@ -58,9 +58,12 @@ body.light .card:hover { box-shadow: 0 10px 30px rgba(13, 22, 40, 0.12); }
 .meta-row .k { color: var(--text-faint); flex-shrink: 0; }
 .meta-row .v { font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
 .status-row { gap: 8px; }
-.card-foot { display: flex; align-items: center; gap: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.08); padding-top: 12px; flex-wrap: wrap; row-gap: 8px; }
-.card-actions, .card-tools { display: flex; align-items: center; gap: 8px; }
-.card-tools { margin-left: auto; } /* 主操作在左，刷新 / 日志靠右；宽度不足时整组换到下一行 */
+.card-foot { display: flex; align-items: center; gap: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.08); padding-top: 12px; flex-wrap: nowrap; }
+.card-actions, .card-tools { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.card-tools { margin-left: auto; } /* 主操作在左，检测 / 日志靠右，始终同一行 */
+/* 按钮按状态动态生成，数量最多 4 个：压缩内边距保证 320px 卡片也放得下一行 */
+.card-foot .btn { padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+.card-tool-icon { padding: 6px 8px; }
 .run-meta { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
 .pid-text { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
 

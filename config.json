@@ -1,50 +1,84 @@
 {
-  "auth": { "token": "6666" },
+  "auth": {
+    "token": "6666",
+    "tokens": [
+      {
+        "id": "tok-2120a4131dfb",
+        "name": "ttt",
+        "prefix": "slt_2zUJN",
+        "hash": "431b46082153fedb391c9004baf92519131672f04ec279fc464dd03528f77dd0",
+        "cookie": "cdacacb0146cae6197565069ae917f241ff0ac07d990c51215992c14f8c664ca",
+        "enabled": true,
+        "createdAt": "2026-12-14T03:37:12.648Z",
+        "ttlDays": 30
+      }
+    ]
+  },
   "services": [
     {
       "id": "openresty",
+      "type": "service",
       "name": "OpenResty (nginx)",
       "cwd": "D:\\Project\\Proxy_server\\openresty",
       "command": "nginx.exe",
       "port": 6060,
       "stopCommand": "nginx.exe -s stop",
-      "checked": false
+      "order": 0,
+      "delay": 0,
+      "logDir": null,
+      "logFile": null
     },
     {
       "id": "whistle",
+      "type": "service",
       "name": "Whistle 代理",
       "cwd": "D:\\Tools\\Bash",
       "command": "npx -y whistle start",
       "port": 8899,
       "stopCommand": "npx -y whistle stop",
-      "checked": false
+      "order": 0,
+      "delay": 0,
+      "logDir": null,
+      "logFile": null
     },
     {
       "id": "proxy-middleware",
+      "type": "service",
       "name": "Proxy Middleware",
       "cwd": "D:\\Project\\Proxy_server\\Proxy_middleware",
       "command": "node index.js",
       "port": 5666,
       "stopCommand": null,
-      "checked": false
+      "order": 0,
+      "delay": 0,
+      "logDir": null,
+      "logFile": null
     },
     {
       "id": "cors-anywhere",
+      "type": "service",
       "name": "CORS Anywhere",
       "cwd": "D:\\Project\\Proxy_server\\cors-anywhere",
       "command": "node server.js",
       "port": 8088,
       "stopCommand": null,
-      "checked": false
+      "order": 0,
+      "delay": 0,
+      "logDir": null,
+      "logFile": null
     },
     {
       "id": "admweb",
+      "type": "service",
       "name": "AdmWeb (dehe)",
       "cwd": "D:\\Work\\Project\\admweb",
       "command": "pnpm run dev:dehe",
       "port": 5678,
       "stopCommand": null,
-      "checked": false
+      "order": 0,
+      "delay": 0,
+      "logDir": null,
+      "logFile": null
     },
     {
       "id": "svc-mxiubm2qn9f",
@@ -54,8 +88,17 @@
       "command": "git status",
       "port": null,
       "stopCommand": null,
-      "checked": false
+      "order": 0,
+      "delay": 0,
+      "logDir": null,
+      "logFile": null
     }
   ],
-  "rev": 17
+  "rev": 18,
+  "cors": {
+    "origins": []
+  },
+  "apiKeys": {
+    "keys": []
+  }
 }

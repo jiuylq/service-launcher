@@ -1,7 +1,8 @@
 import { $, escapeHtml } from '../core/dom.js';
 
 const COMMAND_TYPE = 'command';
-const LIVE_STATES = ['running', 'already'];
+const LIVE_STATES = ['running', 'already']; // 认为服务在运行的状态
+const BUSY_STATES = ['checking', 'starting', 'stopping']; // 过渡状态：不提供启动/停止操作，避免重复下发
 
 const SERVICE_LABELS = {
   idle: '未启动',
@@ -51,6 +52,25 @@ export function createServiceCards(container, { onAction }) {
     return state.statuses[id] || { status: 'idle', pid: null, portLive: false };
   }
 
+  /**
+   * 按状态生成卡片上的主操作按钮：
+   * 运行中 → 停止（服务另有重启）；已停止/失败 → 启动（失败显示重试）；过渡中 → 只显示状态，不下发操作
+   * 命令任务是一次性执行，不提供重启
+   */
+  function buildActions(svc, status, isCommand) {
+    const id = escapeHtml(svc.id);
+    if (BUSY_STATES.includes(status.status)) {
+      return `<button class="btn btn-sm" disabled title="操作进行中，请稍候">⏳ ${statusLabel(status.status, isCommand)}</button>`;
+    }
+    if (LIVE_STATES.includes(status.status)) {
+      return `<button class="btn btn-sm" data-act="stop" data-id="${id}">⏹ 停止</button>`
+        + (isCommand ? '' : `<button class="btn btn-sm" data-act="restart" data-id="${id}" title="停止后重新启动该服务">🔁 重启</button>`);
+    }
+    if (isCommand) return `<button class="btn btn-sm btn-primary" data-act="start" data-id="${id}">▶ 执行</button>`;
+    const label = status.status === 'failed' ? '▶ 重试' : '▶ 启动';
+    return `<button class="btn btn-sm btn-primary" data-act="start" data-id="${id}">${label}</button>`;
+  }
+
   /** 生成卡片内部 HTML */
   function innerHtml(svc, status, checked) {
     const isCommand = svc.type === COMMAND_TYPE;
@@ -67,12 +87,9 @@ export function createServiceCards(container, { onAction }) {
       ? `<div class="meta-row"><span class="k">启动</span><span class="run-meta">${[svc.order > 0 ? `顺序 ${svc.order}` : '', svc.delay > 0 ? `延迟 ${svc.delay} 秒` : ''].filter(Boolean).join(' · ')}</span></div>`
       : '';
 
-    const primary = isCommand
-      ? `<button class="btn btn-sm btn-primary" data-act="start" data-id="${escapeHtml(svc.id)}">▶ 执行</button>`
-      : `<button class="btn btn-sm btn-primary" data-act="start" data-id="${escapeHtml(svc.id)}">▶ 启动</button>`
-        + `<button class="btn btn-sm" data-act="stop" data-id="${escapeHtml(svc.id)}">⏹ 停止</button>`
-        + `<button class="btn btn-sm" data-act="restart" data-id="${escapeHtml(svc.id)}" title="停止后重新启动该服务">🔁 重启</button>`;
-    const tools = `<button class="btn btn-sm" data-act="refresh" data-id="${escapeHtml(svc.id)}" title="刷新此服务状态（端口探活）">🔄</button>`
+    const primary = buildActions(svc, status, isCommand);
+    // 卡片级「检测」用放大镜，与服务「重启」的循环箭头区分开
+    const tools = `<button class="btn btn-sm card-tool-icon" data-act="refresh" data-id="${escapeHtml(svc.id)}" title="重新检测此服务状态（端口探活）" aria-label="重新检测此服务状态">🔍</button>`
       + `<button class="btn btn-sm" data-act="log" data-id="${escapeHtml(svc.id)}">📜 日志</button>`;
 
     return `
