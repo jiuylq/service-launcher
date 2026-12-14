@@ -3,14 +3,14 @@
     "token": "6666",
     "tokens": [
       {
-        "id": "tok-2120a4131dfb",
-        "name": "ttt",
-        "prefix": "slt_2zUJN",
-        "hash": "431b46082153fedb391c9004baf92519131672f04ec279fc464dd03528f77dd0",
-        "cookie": "cdacacb0146cae6197565069ae917f241ff0ac07d990c51215992c14f8c664ca",
-        "enabled": true,
-        "createdAt": "2026-12-14T03:37:12.648Z",
-        "ttlDays": 30
+        "id": "tok-146892433353",
+        "name": "测试",
+        "prefix": "slt_B50xC",
+        "hash": "ee99eb02a5b30a6e61ce926d90389321f3cade04b570b81cd4dc81374a11bcee",
+        "cookie": "cc97965e7cca3187be926867bdc06297656e33340a8c931ae60c85ac4e3d977b",
+        "enabled": false,
+        "ttlDays": 7,
+        "createdAt": "2026-12-14T06:08:42.091Z"
       }
     ]
   },
@@ -32,7 +32,7 @@
       "id": "whistle",
       "type": "service",
       "name": "Whistle 代理",
-      "cwd": "D:\\Tools\\Bash",
+      "cwd": "D:\\Project\\Proxy_server\\Whistle",
       "command": "npx -y whistle start",
       "port": 8899,
       "stopCommand": "npx -y whistle stop",
@@ -94,7 +94,7 @@
       "logFile": null
     }
   ],
-  "rev": 18,
+  "rev": 26,
   "cors": {
     "origins": []
   },
